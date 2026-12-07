@@ -84,6 +84,7 @@ class MainActivity: ComponentActivity() {
             var apps by remember { mutableStateOf<List<AppTraffic>>(emptyList()) }
             var loading by remember { mutableStateOf(false) }
             var error by remember { mutableStateOf<String?>(null) }
+            var partialWarning by remember { mutableStateOf<String?>(null) }
             var count by remember { mutableLongStateOf(0L) }
             var recent by remember { mutableStateOf<List<SavedSnapshot>>(emptyList()) }
             var changes by remember { mutableStateOf<Map<Int, TrafficChange>?>(null) }
@@ -100,12 +101,13 @@ class MainActivity: ComponentActivity() {
                     try {
                         val result = withContext(Dispatchers.IO) {
                             val list = stats.today()
+                            val warning = stats.lastWarning
                             val delta = history.changes(list)
                             history.save(list)
-                            Pair(Triple(list, history.snapshotCount(), history.recent()), delta)
+                            Triple(Triple(list, history.snapshotCount(), history.recent()), delta, warning)
                         }
                         apps = result.first.first; count = result.first.second; recent = result.first.third
-                        changes = result.second
+                        changes = result.second; partialWarning = result.third
                         val largest = result.second?.maxByOrNull { it.value.rx + it.value.tx }
                         alert = largest?.takeIf { it.value.rx + it.value.tx >= 100L * 1024 * 1024 }
                             ?.let { (uid, traffic) -> "مصرف بالای ۱۰۰ مگابایت از برداشت قبلی: " +
@@ -159,6 +161,7 @@ class MainActivity: ComponentActivity() {
                             Text("تعداد برداشت‌های ذخیره‌شده: $count", color = Color.LightGray, fontSize = 11.sp)
                             if (loading) CircularProgressIndicator(modifier = Modifier.size(22.dp))
                             error?.let { Text(it, color = Color(0xFFFFA0A0)) }
+                            partialWarning?.let { Text("آمار ناقص: $it", color = Color(0xFFFFD580), fontSize = 12.sp) }
                             alert?.let { Text(it, color = Color(0xFFFFD580), fontSize = 12.sp) }
                             Text(if (changes == null) "هنوز برداشت قبلی برای محاسبهٔ تغییرات امروز وجود ندارد."
                                 else "تغییرات نسبت به آخرین برداشت امروز (نه سرعت لحظه‌ای)", color = Color.LightGray, fontSize = 11.sp)
