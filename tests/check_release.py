@@ -3,10 +3,10 @@ from pathlib import Path
 import re
 root = Path(__file__).resolve().parents[1]
 read = lambda path: (root / path).read_text(encoding="utf-8")
-assert 'versionName = "0.6.0-rc1"' in read('android/app/build.gradle.kts')
-assert 'versionCode = 6' in read('android/app/build.gradle.kts')
-assert '۰.۶.۰' in read('android/app/src/main/java/ir/raha/netmonitor/MainActivity.kt')
-assert '۰.۶.۰' in read('windows/RahaNetMonitor/Program.cs')
+assert 'versionName = "0.6.1-rc2"' in read('android/app/build.gradle.kts')
+assert 'versionCode = 7' in read('android/app/build.gradle.kts')
+assert '۰.۶.۱' in read('android/app/src/main/java/ir/raha/netmonitor/MainActivity.kt')
+assert '۰.۶.۱' in read('windows/RahaNetMonitor/Program.cs')
 assert 'class AlertThrottle' in read('android/app/src/main/java/ir/raha/netmonitor/BackgroundMonitor.kt') or 'object AlertThrottle' in read('android/app/src/main/java/ir/raha/netmonitor/BackgroundMonitor.kt')
 assert 'TotalRxDelta = _pendingRx' in read('windows/RahaNetMonitor/Program.cs')
 assert 'ConnectionKey' in read('windows/RahaNetMonitor/ConnectionsWindow.cs')
