@@ -123,7 +123,7 @@ class MainActivity: ComponentActivity() {
                     Column(Modifier.fillMaxSize().background(bg).verticalScroll(rememberScrollState()).padding(18.dp)) {
                         Text("رها | پایش اینترنت", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(5.dp))
-                        Text("نسخهٔ نامزد انتشار ۰.۶.۰ • آمار امروز • پایش دوره‌ای اختیاری", color = Color.LightGray, fontSize = 12.sp)
+                        Text("نسخهٔ اصلاح‌شدهٔ آزمایشی ۰.۶.۱ • آمار امروز • پایش دوره‌ای اختیاری", color = Color.LightGray, fontSize = 12.sp)
                         Spacer(Modifier.height(20.dp))
                         if (!allowed) {
                             Text("برای نمایش مصرف برنامه‌ها، دسترسی به آمار مصرف را فعال کنید.", color = Color.White)
