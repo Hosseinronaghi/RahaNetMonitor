@@ -12,6 +12,11 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -66,6 +71,14 @@ class MainActivity: ComponentActivity() {
         val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* notification delivery depends on user approval */ }
         setContent {
             var allowed by remember { mutableStateOf(stats.hasAccess()) }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) allowed = stats.hasAccess()
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
             var periodic by remember { mutableStateOf(BackgroundMonitor.enabled(this@MainActivity)) }
             var limit by remember { mutableIntStateOf(BackgroundMonitor.thresholdMiB(this@MainActivity)) }
             var apps by remember { mutableStateOf<List<AppTraffic>>(emptyList()) }
@@ -105,7 +118,7 @@ class MainActivity: ComponentActivity() {
             LaunchedEffect(allowed) { if (allowed) refresh() }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme(primary = mint, background = bg, surface = surface)) {
-                    Column(Modifier.fillMaxSize().background(bg).padding(18.dp)) {
+                    Column(Modifier.fillMaxSize().background(bg).verticalScroll(rememberScrollState()).padding(18.dp)) {
                         Text("رها | پایش اینترنت", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(5.dp))
                         Text("نسخهٔ نامزد انتشار ۰.۶.۰ • آمار امروز • پایش دوره‌ای اختیاری", color = Color.LightGray, fontSize = 12.sp)
@@ -144,6 +157,7 @@ class MainActivity: ComponentActivity() {
                                 OutlinedButton(onClick = { showHistory = !showHistory }) { Text(if (showHistory) "برنامه‌ها" else "تاریخچه") }
                             }
                             Text("تعداد برداشت‌های ذخیره‌شده: $count", color = Color.LightGray, fontSize = 11.sp)
+                            if (loading) CircularProgressIndicator(modifier = Modifier.size(22.dp))
                             error?.let { Text(it, color = Color(0xFFFFA0A0)) }
                             alert?.let { Text(it, color = Color(0xFFFFD580), fontSize = 12.sp) }
                             Text(if (changes == null) "هنوز برداشت قبلی برای محاسبهٔ تغییرات امروز وجود ندارد."
@@ -153,8 +167,8 @@ class MainActivity: ComponentActivity() {
                                 Text("برداشت‌های ثبت‌شده — آمار تجمعی هر برداشت", color = Color.White, fontSize = 15.sp)
                                 Text("ردیف‌های تاریخچه را با هم جمع نکنید؛ هر برداشت بازهٔ امروز را تا لحظهٔ ثبت نشان می‌دهد.", color = Color.LightGray, fontSize = 11.sp)
                                 OutlinedButton(onClick = { exporter.launch("raha-android-history.csv") }) { Text("خروجی CSV تاریخچه") }
-                                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(recent, key = { it.ts }) { r ->
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    recent.forEach { r ->
                                         Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(12.dp)).padding(12.dp)) {
                                             Text(DateFormat.getDateTimeInstance().format(Date(r.ts)), color = Color.White)
                                             Text("↓ ${bytes(r.totalRx)}   ↑ ${bytes(r.totalTx)}   •   ${r.apps} UID", color = mint, fontSize = 12.sp)
@@ -169,9 +183,10 @@ class MainActivity: ComponentActivity() {
                                 }
                                 val filtered = apps.filter { it.name.contains(query, true) || it.uid.toString().contains(query) }
                                     .let { list -> if (sortByUpload) list.sortedByDescending { it.tx } else list.sortedByDescending { it.rx + it.tx } }
-                                Text("برنامه‌ها (${filtered.size})", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(filtered, key = { it.uid }) { a ->
+                                Text("برنامه‌ها (${filtered.size}) • نمایش حداکثر ۱۵۰ مورد", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                if (filtered.isEmpty() && !loading) Text("داده‌ای برای نمایش پیدا نشد. اگر مصرف اینترنت داشته‌اید، تنظیمات دسترسی به آمار مصرف و محدودیت‌های گوشی را بررسی کنید.", color = Color(0xFFFFD580), fontSize = 12.sp)
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    filtered.take(150).forEach { a ->
                                         Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(12.dp)).padding(14.dp)) {
                                             Text(a.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                                             Text("UID: ${a.uid}", color = Color.LightGray, fontSize = 11.sp)
