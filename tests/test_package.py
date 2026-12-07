@@ -15,8 +15,8 @@ class SourceIntegrity(unittest.TestCase):
     def test_android_stable_identity(self):
         gradle = self.read("android/app/build.gradle.kts")
         self.assertIn('applicationId = "ir.raha.netmonitor"', gradle)
-        self.assertIn('versionName = "0.6.0-rc1"', gradle)
-        self.assertIn('versionCode = 6', gradle)
+        self.assertIn('versionName = "0.6.1-rc2"', gradle)
+        self.assertIn('versionCode = 7', gradle)
     def test_history_retains_database_schema(self):
         src = self.read("android/app/src/main/java/ir/raha/netmonitor/History.kt")
         self.assertIn('"raha-traffic.db", null, 1', src)
