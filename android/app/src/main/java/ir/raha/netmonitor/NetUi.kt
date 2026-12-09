@@ -159,7 +159,7 @@ private fun SectionCaption(title: String, hint: String? = null) {
 
 @Composable
 private fun UsageTrend(history: List<SavedSnapshot>) {
-    val startToday = remember {
+    val startToday = remember(history) {
         Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
