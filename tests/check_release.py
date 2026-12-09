@@ -6,8 +6,11 @@ gradle = read("android/app/build.gradle.kts")
 assert 'versionName = "0.6.2-rc3"' in gradle
 assert 'versionCode = 8' in gradle
 main = read("android/app/src/main/java/ir/raha/netmonitor/MainActivity.kt")
-assert "0.6.2 RC3" in main
-assert "LazyColumn(" in main
+ui = read("android/app/src/main/java/ir/raha/netmonitor/NetUi.kt")
+assert "0.6.2 RC3" in ui
+assert "LazyColumn(" in ui
+assert "NavigationBar(" in ui
+assert "ModalBottomSheet(" in ui
 assert "Settings.ACTION_USAGE_ACCESS_SETTINGS" in main
 assert "collector.today()" in main and "history.capture(" in main
 background = read("android/app/src/main/java/ir/raha/netmonitor/BackgroundMonitor.kt")
