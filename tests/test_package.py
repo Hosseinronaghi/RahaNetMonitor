@@ -43,10 +43,16 @@ class SourceIntegrity(unittest.TestCase):
 
     def test_screen_not_permission_locked(self):
         s = file("android/app/src/main/java/ir/raha/netmonitor/MainActivity.kt")
-        self.assertIn("LazyColumn(", s)
+        ui = file("android/app/src/main/java/ir/raha/netmonitor/NetUi.kt")
+        self.assertIn("LazyColumn(", ui)
+        self.assertIn("NavigationBar(", ui)
+        self.assertIn("OverviewScreen(", ui)
+        self.assertIn("AppsScreen(", ui)
+        self.assertIn("HistoryScreen(", ui)
+        self.assertIn("SettingsScreen(", ui)
         self.assertIn("Settings.ACTION_USAGE_ACCESS_SETTINGS", s)
         self.assertIn("if (!permission)", s)
-        self.assertIn('MetricCard("دانلود امروز"', s)
+        self.assertIn('OverviewMetric("دانلود"', ui)
         self.assertIn("Lifecycle.Event.ON_RESUME", s)
 
     def test_traffic_stats_error_policy(self):
