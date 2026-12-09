@@ -243,8 +243,9 @@ private fun AppUsageRow(app: AppTraffic, largest: Long, onClick: () -> Unit, sho
                 Column(Modifier.weight(1f)) {
                     Text(app.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("UID ${app.uid}", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall)
+                    Text("UID ${app.uid}" + if (app.packageIds.isNotEmpty()) " · ${app.packageIds.joinToString(", ")}" else " · شناسهٔ سیستم",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Text(humanBytes(total), style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold)
@@ -415,6 +416,12 @@ private fun HistoryScreen(state: MonitorUiState, onExport: () -> Unit, pad: Padd
                 SurfacePanel {
                     Text(entry.name, fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodyMedium)
+                    if (entry.packageIds.isNotBlank()) {
+                        Text("شناسهٔ بسته: ${entry.packageIds}", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                    Text("سطح انتساب: ${entry.attribution}", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall)
                     Text("UID ${entry.uid}   ↓ ${humanBytes(entry.rx)}    ↑ ${humanBytes(entry.tx)}",
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodySmall)
@@ -681,6 +688,20 @@ fun RahaMonitorApp(
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Intro(item.name, "اطلاعات مصرف UID ${item.uid}")
+                    SurfacePanel {
+                        SectionCaption("منبع ثبت‌شده")
+                        Text("شناسهٔ سیستم: UID ${item.uid}", style = MaterialTheme.typography.bodyMedium)
+                        Text("بسته‌های شناسایی‌شده: " + (item.packageIds.takeIf { it.isNotEmpty() }?.joinToString("، ")
+                            ?: "اندروید شناسهٔ بسته‌ای در اختیار برنامه قرار نداده است."),
+                            style = MaterialTheme.typography.bodySmall)
+                        Text("سطح انتساب: " + when(item.attribution) {
+                            "PACKAGE_UID" -> "بستهٔ شناسایی‌شده"
+                            "SHARED_UID" -> "شناسهٔ مشترک چند بسته؛ سهم هرکدام تفکیک‌پذیر نیست"
+                            "ANDROID_PRINCIPAL" -> "شناسهٔ سیستمی اندروید"
+                            else -> "صرفاً شناسهٔ UID؛ تشخیص دقیق‌تر نیازمند دسترسی بیشتر است"
+                        }, style = MaterialTheme.typography.bodySmall,
+                           color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         OverviewMetric("دانلود", humanBytes(item.rx), true, Modifier.weight(1f))
                         OverviewMetric("آپلود", humanBytes(item.tx), false, Modifier.weight(1f))
@@ -693,7 +714,7 @@ fun RahaMonitorApp(
                             Text("تغییر با برداشت قبل: ↓ ${humanBytes(it.rx)}   ↑ ${humanBytes(it.tx)}")
                         }
                     }
-                    Notice("این آمار متعلق به UID است؛ چند برنامه یا سرویس ممکن است UID مشترک داشته باشند.")
+                    Notice("آدرس IP یا دامنهٔ مقصد از NetworkStatsManager به دست نمی‌آید. برای ثبت آن باید حالت تحلیل ارتباطات جداگانه و با اجازهٔ کاربر طراحی شود.")
                 }
             }
         }
