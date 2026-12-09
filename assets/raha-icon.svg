@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Raha Net Monitor icon"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0BDBB8"/><stop offset="1" stop-color="#087C9A"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0D6485"/><stop offset="1" stop-color="#12335F"/></linearGradient></defs>
+<rect width="512" height="512" rx="113" fill="#EFFBFC"/><path d="M255 71 Q265 71 275 77 L388 136 Q406 146 406 167 L406 293 Q406 348 365 382 L269 453 Q257 460 243 453 L145 387 Q106 355 106 294 L106 167 Q106 148 124 138 L235 78 Q245 71 255 71Z" fill="url(#a)"/>
+<path d="M249 124 Q257 120 265 125 L347 169 Q356 174 356 186 L356 287 Q356 319 331 337 L264 383 Q255 391 246 383 L177 337 Q157 317 157 289 L157 186 Q157 175 166 169 Z" fill="#FFF"/>
+<path d="M200 212 Q257 160 314 212 M221 239 Q257 210 292 239" fill="none" stroke="#0D496E" stroke-width="17" stroke-linecap="round"/><circle cx="257" cy="271" r="12" fill="#0D496E"/>
+<rect x="195" y="317" width="32" height="44" rx="8" fill="#0AC9B0"/><rect x="239" y="297" width="32" height="64" rx="8" fill="#07B9A9"/><rect x="283" y="286" width="32" height="75" rx="8" fill="#079FAD"/>
+<path d="M140 375 Q268 356 388 300 Q363 372 263 442 Q257 446 245 439Z" fill="url(#b)"/></svg>
