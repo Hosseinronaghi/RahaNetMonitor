@@ -70,6 +70,27 @@ class SourceIntegrity(unittest.TestCase):
         self.assertIn("lintDebug", w)
         self.assertIn("dotnet publish", w)
 
+    def test_attribution_and_reporting_features(self):
+        source = file("android/app/src/main/java/ir/raha/netmonitor/Stats.kt")
+        self.assertIn("sourceId: String", source)
+        self.assertIn("packages: List<String>", source)
+        self.assertIn("getPackagesForUid", source)
+        self.assertIn("شناسهٔ برنامه یا سرویس", source)
+        reports = file("android/app/src/main/java/ir/raha/netmonitor/DailyReports.kt")
+        self.assertIn("items.containsKey(uid)", reports)
+        self.assertIn("fun anomalies(", reports)
+        intervals = file("android/app/src/main/java/ir/raha/netmonitor/BackgroundMonitor.kt")
+        self.assertIn("listOf(30, 60, 180, 360, 720, 1440)", intervals)
+        ui = file("android/app/src/main/java/ir/raha/netmonitor/NetUi.kt")
+        self.assertIn("AlertsScreen(", ui)
+        self.assertIn("onInterval", ui)
+        self.assertIn("item.attributionDetail", ui)
+
+    def test_brand_assets(self):
+        self.assertIn("ic_launcher", file("android/app/src/main/AndroidManifest.xml"))
+        self.assertIn("<svg", file("assets/raha-logo.svg"))
+        self.assertIn("<svg", file("assets/raha-icon.svg"))
+
     def test_windows_tcp_parser_bounds(self):
         s = file("windows/RahaNetMonitor/ConnectionsWindow.cs")
         self.assertIn("64 * 1024 * 1024", s)
