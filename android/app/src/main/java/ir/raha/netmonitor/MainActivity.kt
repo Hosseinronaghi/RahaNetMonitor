@@ -59,6 +59,9 @@ class MainActivity : ComponentActivity() {
             var lastError by remember { mutableStateOf<String?>(null) }
             var currentReport by remember { mutableStateOf<UsageReport?>(null) }
             var recent by remember { mutableStateOf<List<SavedSnapshot>>(emptyList()) }
+            var dailyReports by remember { mutableStateOf<List<DailyReport>>(emptyList()) }
+            var unusual by remember { mutableStateOf<List<UsageAnomaly>>(emptyList()) }
+            var intervalMinutes by remember { mutableIntStateOf(BackgroundMonitor.intervalMinutes(applicationContext)) }
             var snapshotCount by remember { mutableLongStateOf(0L) }
             var changes by remember { mutableStateOf<Map<Int, TrafficChange>?>(null) }
             var monitoring by remember { mutableStateOf(BackgroundMonitor.enabled(applicationContext)) }
@@ -79,12 +82,16 @@ class MainActivity : ComponentActivity() {
                             val saved = if (report.complete) {
                                 history.capture(report.apps, report.capturedAt)
                             } else CaptureResult(null, false)
-                            Triple(report, saved, history.snapshotCount() to history.recent())
+                            val days = history.reportDays().map { history.dailyReport(it) }
+                            val anomalies = history.unusualUsage()
+                            Triple(report, saved, Triple(history.snapshotCount(), history.recent(), days to anomalies))
                         }
                         currentReport = value.first
                         changes = value.second.changes
                         snapshotCount = value.third.first
                         recent = value.third.second
+                        dailyReports = value.third.third.first
+                        unusual = value.third.third.second
                     } catch (e: Exception) {
                         // Clear any stale screen values when an OS permission is revoked mid-fetch.
                         currentReport = null
@@ -116,10 +123,13 @@ class MainActivity : ComponentActivity() {
                     }
                     try {
                         val saved = withContext(Dispatchers.IO) {
-                            history.snapshotCount() to history.recent()
+                            Triple(history.snapshotCount(), history.recent(),
+                                history.reportDays().map { history.dailyReport(it) } to history.unusualUsage())
                         }
                         snapshotCount = saved.first
                         recent = saved.second
+                        dailyReports = saved.third.first
+                        unusual = saved.third.second
                     } catch (e: Exception) {
                         lastError = "خواندن تاریخچه ناموفق بود: ${e.localizedMessage}"
                     }
@@ -137,7 +147,10 @@ class MainActivity : ComponentActivity() {
                     snapshotCount = snapshotCount,
                     backgroundEnabled = monitoring,
                     thresholdMiB = threshold,
-                    themeMode = themeMode
+                    themeMode = themeMode,
+                    dailyReports = dailyReports,
+                    anomalies = unusual,
+                    intervalMinutes = intervalMinutes
                 ),
                 onRefresh = { refresh() },
                 onOpenPermission = {
@@ -171,6 +184,14 @@ class MainActivity : ComponentActivity() {
                 onTheme = {
                     themeMode = it
                     appPrefs.edit().putString("mode", it).apply()
+                },
+                onInterval = { minutes ->
+                    try {
+                        BackgroundMonitor.setInterval(applicationContext, minutes)
+                        intervalMinutes = minutes
+                    } catch (e: Exception) {
+                        Toast.makeText(this, "ثبت بازهٔ جدید ناموفق بود: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                    }
                 }
             )
         }
