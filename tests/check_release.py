@@ -3,11 +3,11 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 read = lambda path: (root / path).read_text(encoding="utf-8")
 gradle = read("android/app/build.gradle.kts")
-assert 'versionName = "0.6.2-rc3"' in gradle
-assert 'versionCode = 8' in gradle
+assert 'versionName = "0.6.3-rc4"' in gradle
+assert 'versionCode = 9' in gradle
 main = read("android/app/src/main/java/ir/raha/netmonitor/MainActivity.kt")
 ui = read("android/app/src/main/java/ir/raha/netmonitor/NetUi.kt")
-assert "۰.۶.۲ RC3" in ui
+assert "۰.۶.۳ RC4" in ui
 assert "LazyColumn(" in ui
 assert "NavigationBar(" in ui
 assert "ModalBottomSheet(" in ui
@@ -20,7 +20,7 @@ assert "db.beginTransaction()" in history
 assert "maxOf(capturedAt, latest + 1L)" in history
 assert "TrafficDelta.calculate" in history
 assert "fun exportCsv(writer: Writer)" in history
-assert "History(context: Context) : SQLiteOpenHelper(context, \"raha-traffic.db\", null, 1)" in history
+assert "History(context: Context) : SQLiteOpenHelper(context, \"raha-traffic.db\", null, 2)" in history
 stats = read("android/app/src/main/java/ir/raha/netmonitor/Stats.kt")
 assert "val complete: Boolean" in stats
 assert "failedSources" in stats
