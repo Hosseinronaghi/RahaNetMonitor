@@ -58,24 +58,25 @@ class SampleWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
         try {
             val stats = Stats(applicationContext)
             if (!stats.hasAccess()) return@withContext Result.failure()
-            val apps = stats.today()
-            if (apps.isEmpty()) return@withContext Result.success()
+            val report = stats.today()
+            // Partial stats are displayable but MUST NOT overwrite complete baselines.
+            if (!report.complete || report.apps.isEmpty()) return@withContext Result.success()
             History(applicationContext).use { history ->
-                val changes = history.changes(apps)
-                history.save(apps)
-                val highest = changes?.maxByOrNull { it.value.rx + it.value.tx }
+                val capture = history.capture(report.apps, report.capturedAt)
+                if (!capture.saved) return@use
+                val highest = capture.changes?.maxByOrNull { it.value.rx + it.value.tx }
                 val threshold = BackgroundMonitor.thresholdMiB(applicationContext).toLong() * 1024 * 1024
                 val canNotify = Build.VERSION.SDK_INT < 33 ||
                     applicationContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
                 if (canNotify && highest != null && highest.value.rx + highest.value.tx >= threshold &&
                     AlertThrottle.shouldNotify(applicationContext, highest.key)) {
-                    val name = apps.firstOrNull { it.uid == highest.key }?.name ?: "UID ${highest.key}"
+                    val name = report.apps.firstOrNull { it.uid == highest.key }?.name ?: "UID ${highest.key}"
                     BackgroundMonitor.alert(applicationContext, "هشدار مصرف اینترنت", "$name از برداشت قبلی بیش از ${BackgroundMonitor.thresholdMiB(applicationContext)} مگابایت مصرف کرده است.", highest.key)
                 }
             }
             Result.success()
         } catch (_: SecurityException) { Result.failure() }
-        catch (_: Exception) { Result.retry() }
+        catch (_: Exception) { if (runAttemptCount < 2) Result.retry() else Result.failure() }
     }
 }
 
