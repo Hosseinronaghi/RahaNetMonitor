@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -266,7 +267,7 @@ private fun OverviewScreen(
 ) {
     val apps = state.report?.apps.orEmpty()
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(pad),
+        modifier = Modifier.fillMaxSize().padding(pad).testTag("screen_overview"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(15.dp)
     ) {
@@ -324,7 +325,7 @@ private fun AppsScreen(state: MonitorUiState, openApp: (AppTraffic) -> Unit, pad
         }
     }
     val maximum = apps.maxOfOrNull { it.rx + it.tx } ?: 1L
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(pad),
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(pad).testTag("screen_apps"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Intro("برنامه‌ها", "${apps.size} ردیف مصرف ثبت‌شده") }
@@ -357,7 +358,7 @@ private fun AppsScreen(state: MonitorUiState, openApp: (AppTraffic) -> Unit, pad
 
 @Composable
 private fun HistoryScreen(state: MonitorUiState, onExport: () -> Unit, pad: PaddingValues) {
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(pad),
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(pad).testTag("screen_history"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Intro("تاریخچه", "برداشت‌های ذخیره‌شده روی همین دستگاه") }
@@ -410,7 +411,7 @@ private fun SettingsScreen(
     onBackground: (Boolean) -> Unit, onThreshold: (Int) -> Unit,
     onTheme: (String) -> Unit, pad: PaddingValues
 ) {
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(pad),
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(pad).testTag("screen_settings"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Intro("تنظیمات", "دسترسی‌ها، پایش و ظاهر برنامه") }
@@ -549,6 +550,7 @@ fun RahaMonitorApp(
                                 Section.Settings -> Icons.Outlined.Tune
                             }
                             NavigationBarItem(
+                                modifier = Modifier.testTag("tab_" + entry.name.lowercase()),
                                 selected = section == entry,
                                 onClick = { section = entry },
                                 icon = { Icon(icon, null, modifier = Modifier.size(23.dp)) },
