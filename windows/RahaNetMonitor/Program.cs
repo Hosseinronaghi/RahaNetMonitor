@@ -143,6 +143,7 @@ internal sealed class Dashboard : Form
     public Dashboard()
     {
         Text = "Raha Net Monitor — نسخهٔ نامزد انتشار ۰.۶.۰";
+        Icon = RahaBrandIcon.Create();
         MinimumSize = new Size(760, 640); Size = new Size(1010, 780);
         StartPosition = FormStartPosition.CenterScreen; BackColor = Color.FromArgb(17, 21, 30);
         Font = new Font("Segoe UI", 10); RightToLeft = RightToLeft.Yes; RightToLeftLayout = true;
