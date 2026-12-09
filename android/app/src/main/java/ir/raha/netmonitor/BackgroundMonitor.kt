@@ -23,6 +23,15 @@ object BackgroundMonitor {
     private const val PREF = "monitor_settings"
     private const val ENABLED = "periodic_enabled"
     private const val LIMIT = "alert_threshold_mib"
+    private const val INTERVAL = "sample_interval_minutes"
+    val intervals = listOf(30, 60, 180, 360, 720, 1440)
+    fun intervalMinutes(context: Context): Int = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+        .getInt(INTERVAL, 60).let { if (it in intervals) it else 60 }
+    fun setInterval(context: Context, minutes: Int) {
+        require(minutes in intervals) { "Unsupported capture interval" }
+        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putInt(INTERVAL, minutes).apply()
+        if (enabled(context)) configure(context, true)
+    }
 
     fun enabled(context: Context): Boolean = context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean(ENABLED, false)
     fun thresholdMiB(context: Context): Int = context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getInt(LIMIT, 100)
@@ -33,9 +42,9 @@ object BackgroundMonitor {
         context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putBoolean(ENABLED, enabled).apply()
         val manager = WorkManager.getInstance(context)
         if (enabled) {
-            val request = PeriodicWorkRequestBuilder<SampleWorker>(15, TimeUnit.MINUTES)
+            val request = PeriodicWorkRequestBuilder<SampleWorker>(intervalMinutes(context).toLong(), TimeUnit.MINUTES)
                 .addTag(WORK_NAME).build()
-            manager.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+            manager.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
         } else manager.cancelUniqueWork(WORK_NAME)
     }
     fun alert(context: Context, title: String, message: String, uid: Int) {
