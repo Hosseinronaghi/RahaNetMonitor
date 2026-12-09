@@ -7,7 +7,7 @@ assert 'versionName = "0.6.2-rc3"' in gradle
 assert 'versionCode = 8' in gradle
 main = read("android/app/src/main/java/ir/raha/netmonitor/MainActivity.kt")
 ui = read("android/app/src/main/java/ir/raha/netmonitor/NetUi.kt")
-assert "0.6.2 RC3" in ui
+assert "۰.۶.۲ RC3" in ui
 assert "LazyColumn(" in ui
 assert "NavigationBar(" in ui
 assert "ModalBottomSheet(" in ui
