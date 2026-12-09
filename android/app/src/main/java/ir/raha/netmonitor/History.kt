@@ -13,13 +13,18 @@ data class SavedSnapshot(val ts: Long, val totalRx: Long, val totalTx: Long, val
 data class CaptureResult(val changes: Map<Int, TrafficChange>?, val saved: Boolean)
 
 /** Keep the original schema and package identity; no destructive migration. */
-class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", null, 1) {
+class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, uid INTEGER NOT NULL, label TEXT NOT NULL, rx INTEGER NOT NULL, tx INTEGER NOT NULL, wifi_rx INTEGER NOT NULL, mobile_rx INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, uid INTEGER NOT NULL, label TEXT NOT NULL, rx INTEGER NOT NULL, tx INTEGER NOT NULL, wifi_rx INTEGER NOT NULL, mobile_rx INTEGER NOT NULL, package_ids TEXT NOT NULL DEFAULT '', source_type TEXT NOT NULL DEFAULT 'uid', attribution TEXT NOT NULL DEFAULT 'UID_ONLY')")
         db.execSQL("CREATE INDEX idx_snapshots_ts_uid ON snapshots(ts,uid)")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // No schema change in v0.6.2. Never drop users' existing history.
+        // Non-destructive upgrade.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE snapshots ADD COLUMN package_ids TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE snapshots ADD COLUMN source_type TEXT NOT NULL DEFAULT 'uid'")
+            db.execSQL("ALTER TABLE snapshots ADD COLUMN attribution TEXT NOT NULL DEFAULT 'UID_ONLY'")
+        }
     }
 
     /**
@@ -70,6 +75,8 @@ class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", n
                     put("ts", stamp); put("uid", a.uid); put("label", a.name)
                     put("rx", a.rx); put("tx", a.tx)
                     put("wifi_rx", a.wifiRx); put("mobile_rx", a.mobileRx)
+                    put("package_ids", a.packageIds.joinToString(","))
+                    put("source_type", a.sourceType); put("attribution", a.attribution)
                 })
             }
             db.delete("snapshots", "ts < ?", arrayOf(
@@ -117,9 +124,9 @@ class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", n
 
     /** Stream large CSV reports; sanitize Excel formulas in labels. */
     fun exportCsv(writer: Writer) {
-        writer.write("timestamp_utc,uid,app,download_bytes,upload_bytes,wifi_download_bytes,mobile_download_bytes\n")
+        writer.write("timestamp_utc,uid,app,download_bytes,upload_bytes,wifi_download_bytes,mobile_download_bytes,package_ids,attribution\n")
         readableDatabase.rawQuery(
-            "SELECT ts,uid,label,rx,tx,wifi_rx,mobile_rx FROM snapshots ORDER BY ts DESC LIMIT 25000", null
+            "SELECT ts,uid,label,rx,tx,wifi_rx,mobile_rx,package_ids,attribution FROM snapshots ORDER BY ts DESC LIMIT 25000", null
         ).use { c ->
             while (c.moveToNext()) {
                 val raw = c.getString(2).replace("\r", " ").replace("\n", " ")
@@ -127,7 +134,9 @@ class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", n
                 val dangerous = first != null && first in charArrayOf('=', '+', '-', '@', '\t')
                 val safe = if (dangerous) "'" + raw else raw
                 val quoted = "\"" + safe.replace("\"", "\"\"") + "\""
-                writer.write("${Instant.ofEpochMilli(c.getLong(0))},${c.getInt(1)},$quoted,${c.getLong(3)},${c.getLong(4)},${c.getLong(5)},${c.getLong(6)}\n")
+                val packages = "\"" + c.getString(7).replace("\"", "\"\"") + "\""
+                val level = c.getString(8)
+                writer.write("${Instant.ofEpochMilli(c.getLong(0))},${c.getInt(1)},$quoted,${c.getLong(3)},${c.getLong(4)},${c.getLong(5)},${c.getLong(6)},$packages,$level\n")
             }
         }
     }
