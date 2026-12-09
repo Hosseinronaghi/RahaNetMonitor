@@ -50,15 +50,16 @@ class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", n
             val changes: Map<Int, TrafficChange>? = if (old.isEmpty()) null else apps.mapNotNull { a ->
                 val prev = old[a.uid] ?: return@mapNotNull null
                 // A counter reset, timezone change, or modified OS bucket is NOT traffic.
-                if (a.rx < prev.first || a.tx < prev.second) return@mapNotNull null
-                a.uid to TrafficChange(a.rx - prev.first, a.tx - prev.second)
+                val diff = TrafficDelta.calculate(a.rx, a.tx, prev.first, prev.second)
+                if (diff == null) return@mapNotNull null
+                a.uid to TrafficChange(diff.first, diff.second)
             }.toMap()
 
             val same = old.size == apps.size && apps.all { a ->
                 old[a.uid] == (a.rx to a.tx)
             }
             // Avoid excessive disk writes, even if OS data jitters between refreshes.
-            if (same || (latest > 0L && capturedAt >= latest && capturedAt - latest < 60_000L)) {
+            if (same || (old.isNotEmpty() && capturedAt >= latest && capturedAt - latest < 60_000L)) {
                 db.setTransactionSuccessful()
                 return CaptureResult(changes, false)
             }
