@@ -206,10 +206,14 @@ class MainActivity : ComponentActivity() {
                         item {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("ثبت دوره‌ای در پس‌زمینه", color = Color.White, modifier = Modifier.weight(1f), fontSize = 13.sp)
-                                Switch(checked = monitoring, enabled = permission, onCheckedChange = { enabled ->
-                                    monitoring = enabled
-                                    BackgroundMonitor.configure(applicationContext, enabled)
-                                    if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                                Switch(checked = monitoring, onCheckedChange = { enabled ->
+                                    if (enabled && !permission) {
+                                        Toast.makeText(this@MainActivity, "ابتدا دسترسی آمار مصرف را فعال کنید.", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        monitoring = enabled
+                                        BackgroundMonitor.configure(applicationContext, enabled)
+                                    }
+                                    if (enabled && permission && Build.VERSION.SDK_INT >= 33 &&
                                         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                                         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     }
