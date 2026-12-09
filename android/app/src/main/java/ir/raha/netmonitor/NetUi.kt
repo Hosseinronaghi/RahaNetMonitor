@@ -687,7 +687,7 @@ fun RahaMonitorApp(
             if (item != null) ModalBottomSheet(onDismissRequest = { selection = null }) {
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                    Intro(item.name, "اطلاعات مصرف UID ${item.uid}")
+                    Intro(item.name, "منبع ثبت مصرف: ${item.sourceId}")
                     SurfacePanel {
                         SectionCaption("منبع ثبت‌شده")
                         Text("شناسهٔ سیستم: UID ${item.uid}", style = MaterialTheme.typography.bodyMedium)
