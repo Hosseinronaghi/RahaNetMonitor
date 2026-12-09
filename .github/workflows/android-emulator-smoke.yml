@@ -41,8 +41,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           script: |
-            cd android
-            gradle --no-daemon connectedDebugAndroidTest
+            gradle --no-daemon -p android connectedDebugAndroidTest
             adb shell am start -n ir.raha.netmonitor/.MainActivity
             sleep 5
             adb exec-out screencap -p > ../raha-ui-overview.png
