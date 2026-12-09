@@ -44,7 +44,7 @@ jobs:
             gradle --no-daemon -p android connectedDebugAndroidTest
             adb shell am start -n ir.raha.netmonitor/.MainActivity
             sleep 5
-            adb exec-out screencap -p > ../raha-ui-overview.png
+            adb exec-out screencap -p > raha-ui-overview.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
