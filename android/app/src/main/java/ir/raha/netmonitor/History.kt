@@ -82,6 +82,21 @@ class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", n
         }
     }
 
+    /** All reports are based on last cumulative UID row for each local day. */
+    fun dailyReport(date: Long): DailyReport = DailyReports.read(readableDatabase, date)
+
+    fun reportDays(): List<Long> = DailyReports.availableDays(readableDatabase)
+
+    fun unusualUsage(reference: Long = System.currentTimeMillis()): List<UsageAnomaly> {
+        val todayStart = DailyReports.dayStart(reference)
+        val days = reportDays().filter { it < todayStart }.take(7)
+        if (days.size < 3) return emptyList()
+        return DailyReports.anomalies(
+            DailyReports.read(readableDatabase, todayStart),
+            days.map { DailyReports.read(readableDatabase, it) }
+        )
+    }
+
     fun snapshotCount(): Long =
         readableDatabase.rawQuery("SELECT COUNT(DISTINCT ts) FROM snapshots", null).use { c ->
             if (c.moveToFirst()) c.getLong(0) else 0L
