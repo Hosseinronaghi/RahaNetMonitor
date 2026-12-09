@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "ir.raha.netmonitor"
     compileSdk = 35
-    defaultConfig { applicationId = "ir.raha.netmonitor"; minSdk = 26; targetSdk = 35; versionCode = 8; versionName = "0.6.2-rc3"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
+    defaultConfig { applicationId = "ir.raha.netmonitor"; minSdk = 26; targetSdk = 35; versionCode = 9; versionName = "0.6.3-rc4"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
