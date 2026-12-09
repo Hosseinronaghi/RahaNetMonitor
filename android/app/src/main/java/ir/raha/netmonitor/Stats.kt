@@ -19,6 +19,10 @@ data class AppTraffic(
     val mobileRx: Long,
     val wifiTx: Long = 0,
     val mobileTx: Long = 0,
+    val sourceId: String = "UID $uid",
+    val packages: List<String> = emptyList(),
+    val attribution: String = "هویت در سطح UID",
+    val attributionDetail: String = "آمار مصرف از Android NetworkStatsManager",
     val packageIds: List<String> = emptyList(),
     val sourceType: String = "uid",
     val attribution: String = "UID_ONLY"
@@ -97,47 +101,47 @@ class Stats(private val context: Context) {
 
         val pm = context.packageManager
         val apps = usage.map { (uid, m) ->
-            val packages = try {
-                pm.getPackagesForUid(uid)?.toList().orEmpty().distinct().sorted()
-            } catch (_: Exception) { emptyList() }
-            val labels = packages.map { pkg ->
-                val readable = try {
+            // The UID is always the actual OS accounting identity, even if a name is hidden.
+            val packages = try { pm.getPackagesForUid(uid)?.toList().orEmpty().distinct() }
+                catch (_: Exception) { emptyList() }
+            val names = packages.mapNotNull { pkg ->
+                try {
                     @Suppress("DEPRECATION")
                     val info = pm.getApplicationInfo(pkg, 0)
                     pm.getApplicationLabel(info).toString().takeIf { it.isNotBlank() }
-                } catch (_: Exception) { null }
-                readable ?: pkg
+                } catch (_: PackageManager.NameNotFoundException) { null }
+            }.distinct()
+            val systemUid = when (uid) {
+                0 -> "ریشهٔ سیستم / Root (UID 0)"
+                1000 -> "سیستم‌عامل اندروید (UID 1000)"
+                1001 -> "سرویس تلفن (UID 1001)"
+                1002 -> "سرویس بلوتوث (UID 1002)"
+                1010 -> "سرویس Wi-Fi (UID 1010)"
+                1013 -> "سرویس رسانهٔ اندروید (UID 1013)"
+                1016 -> "سرویس VPN سیستم (UID 1016)"
+                else -> null
             }
-            // getNameForUid may return a platform principal such as android.uid.system:1000
-            // even when package visibility makes individual packages unavailable.
-            val principal = try {
-                @Suppress("DEPRECATION")
-                pm.getNameForUid(uid)?.takeIf { it.isNotBlank() }
-            } catch (_: Exception) { null }
-            val shared = packages.size > 1
-            val type = when {
-                shared -> "shared_uid"
-                packages.size == 1 -> "package"
-                uid < 10000 -> "android_system_uid"
-                else -> "app_uid"
+            val identity = when {
+                packages.size > 1 -> names.joinToString(" / ").ifBlank { packages.joinToString(" / ") }
+                packages.size == 1 -> names.firstOrNull() ?: packages.first()
+                systemUid != null -> systemUid
+                uid < 10000 -> "سرویس سیستمی اندروید • UID $uid"
+                else -> "شناسهٔ برنامه یا سرویس • UID $uid"
             }
-            val attribution = when {
-                shared -> "SHARED_UID"
-                packages.size == 1 -> "PACKAGE_UID"
-                principal != null -> "ANDROID_PRINCIPAL"
-                else -> "UID_ONLY"
+            val confidence = when {
+                packages.size > 1 -> "شناسهٔ مشترک چند بسته"
+                packages.size == 1 -> "بستهٔ شناسایی‌شده توسط اندروید"
+                systemUid != null -> "شناسهٔ استاندارد سرویس سیستمی"
+                else -> "فقط شناسهٔ ثبت‌شده توسط سیستم‌عامل"
             }
-            val title = when {
-                labels.isNotEmpty() -> labels.joinToString(" / ")
-                !principal.isNullOrBlank() -> "سرویس اندروید: $principal"
-                uid < 10000 -> "شناسهٔ سیستمی اندروید UID $uid"
-                else -> "شناسهٔ برنامه UID $uid"
+            val detail = when {
+                packages.size > 1 -> "مصرف در سطح UID مشترک ثبت شده و قابل تقسیم قطعی بین این بسته‌ها نیست."
+                packages.size == 1 -> "بستهٔ ثبت‌شده: ${packages.first()}"
+                else -> "Android نام بسته را برای این UID ارائه نکرده است. انتساب به دامنه یا IP مقصد بدون جمع‌آوری جریان شبکه ممکن نیست."
             }
-            AppTraffic(
-                uid, title, m.wifiRx + m.mobileRx, m.wifiTx + m.mobileTx,
+            AppTraffic(uid, identity, m.wifiRx + m.mobileRx, m.wifiTx + m.mobileTx,
                 m.wifiRx, m.mobileRx, m.wifiTx, m.mobileTx,
-                packages, type, attribution
-            )
+                "UID $uid", packages, confidence, detail)
         }.filter { it.rx > 0 || it.tx > 0 }
          .sortedByDescending { it.rx + it.tx }
 
