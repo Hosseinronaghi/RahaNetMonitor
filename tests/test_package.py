@@ -10,8 +10,8 @@ class SourceIntegrity(unittest.TestCase):
     def test_android_identity_and_upgrade(self):
         b = file("android/app/build.gradle.kts")
         self.assertIn('applicationId = "ir.raha.netmonitor"', b)
-        self.assertIn('versionCode = 8', b)
-        self.assertIn('versionName = "0.6.2-rc3"', b)
+        self.assertIn('versionCode = 9', b)
+        self.assertIn('versionName = "0.6.3-rc4"', b)
 
     def test_manifest_minimal_permissions(self):
         doc = ET.parse(ROOT / "android/app/src/main/AndroidManifest.xml")
@@ -26,9 +26,11 @@ class SourceIntegrity(unittest.TestCase):
 
     def test_history_schema_not_destructive(self):
         s = file("android/app/src/main/java/ir/raha/netmonitor/History.kt")
-        self.assertIn('"raha-traffic.db", null, 1', s)
+        self.assertIn('"raha-traffic.db", null, 2', s)
         self.assertIn("CREATE TABLE snapshots", s)
         self.assertNotIn("DROP TABLE", s)
+        self.assertIn("oldVersion < 2", s)
+        self.assertIn("ADD COLUMN package_ids", s)
         self.assertIn("db.beginTransaction()", s)
         self.assertIn("db.endTransaction()", s)
         self.assertIn("TrafficDelta.calculate", s)
