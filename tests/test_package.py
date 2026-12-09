@@ -37,7 +37,7 @@ class SourceIntegrity(unittest.TestCase):
     def test_partial_data_does_not_replace_history(self):
         main = file("android/app/src/main/java/ir/raha/netmonitor/MainActivity.kt")
         worker = file("android/app/src/main/java/ir/raha/netmonitor/BackgroundMonitor.kt")
-        self.assertIn("if (collected.complete)", main)
+        self.assertIn("if (report.complete)", main)
         self.assertIn("!report.complete", worker)
         self.assertIn("history.capture(", worker)
 
