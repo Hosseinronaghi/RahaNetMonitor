@@ -108,7 +108,8 @@ class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", n
         ).use { c ->
             while (c.moveToNext()) {
                 val raw = c.getString(2).replace("\r", " ").replace("\n", " ")
-                val dangerous = raw.trimStart().firstOrNull() in charArrayOf('=', '+', '-', '@', '\t')
+                val first = raw.trimStart().firstOrNull()
+                val dangerous = first != null && first in charArrayOf('=', '+', '-', '@', '\t')
                 val safe = if (dangerous) "'" + raw else raw
                 val quoted = "\"" + safe.replace("\"", "\"\"") + "\""
                 writer.write("${Instant.ofEpochMilli(c.getLong(0))},${c.getInt(1)},$quoted,${c.getLong(3)},${c.getLong(4)},${c.getLong(5)},${c.getLong(6)}\n")
