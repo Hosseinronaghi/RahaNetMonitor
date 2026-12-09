@@ -18,7 +18,10 @@ data class AppTraffic(
     val wifiRx: Long,
     val mobileRx: Long,
     val wifiTx: Long = 0,
-    val mobileTx: Long = 0
+    val mobileTx: Long = 0,
+    val packageIds: List<String> = emptyList(),
+    val sourceType: String = "uid",
+    val attribution: String = "UID_ONLY"
 )
 data class UsageReport(
     val apps: List<AppTraffic>,
@@ -94,22 +97,47 @@ class Stats(private val context: Context) {
 
         val pm = context.packageManager
         val apps = usage.map { (uid, m) ->
-            // Android 11+ package visibility can hide package names. Keep UID visible.
-            val packages = try { pm.getPackagesForUid(uid)?.toList().orEmpty() }
-                catch (_: Exception) { emptyList() }
-            val names = packages.mapNotNull { pkg ->
-                try {
+            val packages = try {
+                pm.getPackagesForUid(uid)?.toList().orEmpty().distinct().sorted()
+            } catch (_: Exception) { emptyList() }
+            val labels = packages.map { pkg ->
+                val readable = try {
                     @Suppress("DEPRECATION")
                     val info = pm.getApplicationInfo(pkg, 0)
                     pm.getApplicationLabel(info).toString().takeIf { it.isNotBlank() }
-                } catch (_: PackageManager.NameNotFoundException) { null }
-            }.distinct()
-            val name = names.joinToString(" / ").ifBlank {
-                if (packages.isEmpty()) "برنامه یا سرویس نامشخص (UID $uid)"
-                else packages.joinToString(" / ")
+                } catch (_: Exception) { null }
+                readable ?: pkg
             }
-            AppTraffic(uid, name, m.wifiRx + m.mobileRx, m.wifiTx + m.mobileTx,
-                m.wifiRx, m.mobileRx, m.wifiTx, m.mobileTx)
+            // getNameForUid may return a platform principal such as android.uid.system:1000
+            // even when package visibility makes individual packages unavailable.
+            val principal = try {
+                @Suppress("DEPRECATION")
+                pm.getNameForUid(uid)?.takeIf { it.isNotBlank() }
+            } catch (_: Exception) { null }
+            val shared = packages.size > 1
+            val type = when {
+                shared -> "shared_uid"
+                packages.size == 1 -> "package"
+                uid < 10000 -> "android_system_uid"
+                else -> "app_uid"
+            }
+            val attribution = when {
+                shared -> "SHARED_UID"
+                packages.size == 1 -> "PACKAGE_UID"
+                principal != null -> "ANDROID_PRINCIPAL"
+                else -> "UID_ONLY"
+            }
+            val title = when {
+                labels.isNotEmpty() -> labels.joinToString(" / ")
+                !principal.isNullOrBlank() -> "سرویس اندروید: $principal"
+                uid < 10000 -> "شناسهٔ سیستمی اندروید UID $uid"
+                else -> "شناسهٔ برنامه UID $uid"
+            }
+            AppTraffic(
+                uid, title, m.wifiRx + m.mobileRx, m.wifiTx + m.mobileTx,
+                m.wifiRx, m.mobileRx, m.wifiTx, m.mobileTx,
+                packages, type, attribution
+            )
         }.filter { it.rx > 0 || it.tx > 0 }
          .sortedByDescending { it.rx + it.tx }
 
