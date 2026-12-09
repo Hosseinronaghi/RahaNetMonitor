@@ -1,4 +1,9 @@
 name: Build Raha Net Monitor
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
   pull_request:
@@ -49,6 +54,9 @@ jobs:
           test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Android unit tests
+        working-directory: android
+        run: gradle --no-daemon testDebugUnitTest
       - name: Android lint
         working-directory: android
         run: gradle --no-daemon lintDebug
@@ -57,5 +65,5 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-android-debug-rc1
+          name: RahaNetMonitor-android-debug-0.6.2-rc3
           path: android/app/build/outputs/apk/debug/*.apk

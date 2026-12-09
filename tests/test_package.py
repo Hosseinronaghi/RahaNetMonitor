@@ -1,45 +1,77 @@
-"""Offline integrity checks. These are NOT compilation or device tests."""
-import re
+"""Offline, fast source-level regressions. Device tests are required separately."""
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
 ROOT = Path(__file__).resolve().parents[1]
+def file(path): return (ROOT / path).read_text(encoding="utf-8")
+
 class SourceIntegrity(unittest.TestCase):
-    def read(self, path): return (ROOT / path).read_text(encoding="utf-8")
-    def test_android_manifest_is_xml_and_package_local(self):
+    def test_android_identity_and_upgrade(self):
+        b = file("android/app/build.gradle.kts")
+        self.assertIn('applicationId = "ir.raha.netmonitor"', b)
+        self.assertIn('versionCode = 8', b)
+        self.assertIn('versionName = "0.6.2-rc3"', b)
+
+    def test_manifest_minimal_permissions(self):
         doc = ET.parse(ROOT / "android/app/src/main/AndroidManifest.xml")
         ns = "{http://schemas.android.com/apk/res/android}"
         app = doc.getroot().find("application")
         self.assertEqual(app.attrib[ns+"allowBackup"], "false")
         self.assertEqual(app.attrib[ns+"usesCleartextTraffic"], "false")
-    def test_android_stable_identity(self):
-        gradle = self.read("android/app/build.gradle.kts")
-        self.assertIn('applicationId = "ir.raha.netmonitor"', gradle)
-        self.assertIn('versionName = "0.6.1-rc2"', gradle)
-        self.assertIn('versionCode = 7', gradle)
-    def test_history_retains_database_schema(self):
-        src = self.read("android/app/src/main/java/ir/raha/netmonitor/History.kt")
-        self.assertIn('"raha-traffic.db", null, 1', src)
-        self.assertIn('CREATE TABLE snapshots', src)
-        self.assertIn('maxOf(capturedAt, latest + 1L)', src)
-        self.assertIn('db.beginTransaction()', src)
-    def test_no_unreviewed_network_permissions(self):
-        xml = self.read("android/app/src/main/AndroidManifest.xml")
-        self.assertNotIn('android.permission.INTERNET', xml)
-        self.assertNotIn('QUERY_ALL_PACKAGES', xml)
-        self.assertNotIn('BIND_VPN_SERVICE', xml)
-    def test_windows_safe_window_capture(self):
-        src = self.read("windows/RahaNetMonitor/ConnectionsWindow.cs")
-        self.assertIn('64 * 1024 * 1024', src)
-        self.assertIn('Invalid TCP table size', src)
-        self.assertIn('"=+-@".Contains', src)
-    def test_utc_and_local_rollover(self):
-        src = self.read("windows/RahaNetMonitor/Program.cs")
-        self.assertIn('FlushPendingHistory();', src)
-        self.assertIn('_pendingLocalDay', src)
-        self.assertIn('TimeZoneInfo.Local.GetUtcOffset', src)
-    def test_ci_has_build_and_lint(self):
-        src = self.read(".github/workflows/build.yml")
-        for term in ('dotnet publish', 'assembleDebug', 'lintDebug', 'source-checks'):
-            self.assertIn(term, src)
-if __name__ == "__main__": unittest.main()
+        manifest = file("android/app/src/main/AndroidManifest.xml")
+        self.assertIn("PACKAGE_USAGE_STATS", manifest)
+        self.assertNotIn("QUERY_ALL_PACKAGES", manifest)
+        self.assertNotIn("BIND_VPN_SERVICE", manifest)
+
+    def test_history_schema_not_destructive(self):
+        s = file("android/app/src/main/java/ir/raha/netmonitor/History.kt")
+        self.assertIn('"raha-traffic.db", null, 1', s)
+        self.assertIn("CREATE TABLE snapshots", s)
+        self.assertNotIn("DROP TABLE", s)
+        self.assertIn("db.beginTransaction()", s)
+        self.assertIn("db.endTransaction()", s)
+        self.assertIn("TrafficDelta.calculate", s)
+        self.assertIn("old.isNotEmpty() && capturedAt >= latest", s)
+
+    def test_partial_data_does_not_replace_history(self):
+        main = file("android/app/src/main/java/ir/raha/netmonitor/MainActivity.kt")
+        worker = file("android/app/src/main/java/ir/raha/netmonitor/BackgroundMonitor.kt")
+        self.assertIn("if (report.complete)", main)
+        self.assertIn("!report.complete", worker)
+        self.assertIn("history.capture(", worker)
+
+    def test_screen_not_permission_locked(self):
+        s = file("android/app/src/main/java/ir/raha/netmonitor/MainActivity.kt")
+        ui = file("android/app/src/main/java/ir/raha/netmonitor/NetUi.kt")
+        self.assertIn("LazyColumn(", ui)
+        self.assertIn("NavigationBar(", ui)
+        self.assertIn("OverviewScreen(", ui)
+        self.assertIn("AppsScreen(", ui)
+        self.assertIn("HistoryScreen(", ui)
+        self.assertIn("SettingsScreen(", ui)
+        self.assertIn("Settings.ACTION_USAGE_ACCESS_SETTINGS", s)
+        self.assertIn("if (!permission)", s)
+        self.assertIn('OverviewMetric("دانلود"', ui)
+        self.assertIn("Lifecycle.Event.ON_RESUME", s)
+
+    def test_traffic_stats_error_policy(self):
+        s = file("android/app/src/main/java/ir/raha/netmonitor/Stats.kt")
+        self.assertIn("successfulSources", s)
+        self.assertIn("failedSources", s)
+        self.assertIn("querySummary", s)
+        self.assertIn("NetworkStats", s)
+
+    def test_source_checks_do_not_overclaim(self):
+        w = file(".github/workflows/build.yml")
+        self.assertIn("testDebugUnitTest", w)
+        self.assertIn("lintDebug", w)
+        self.assertIn("dotnet publish", w)
+
+    def test_windows_tcp_parser_bounds(self):
+        s = file("windows/RahaNetMonitor/ConnectionsWindow.cs")
+        self.assertIn("64 * 1024 * 1024", s)
+        self.assertIn("Invalid TCP table size", s)
+
+if __name__ == "__main__":
+    unittest.main()

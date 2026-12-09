@@ -4,91 +4,116 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import java.io.Writer
+import java.time.Instant
+import java.util.Calendar
 
 data class TrafficChange(val rx: Long, val tx: Long)
-
 data class SavedSnapshot(val ts: Long, val totalRx: Long, val totalTx: Long, val apps: Int)
+data class CaptureResult(val changes: Map<Int, TrafficChange>?, val saved: Boolean)
 
-class History(context: Context): SQLiteOpenHelper(context, "raha-traffic.db", null, 1) {
+/** Keep the original schema and package identity; no destructive migration. */
+class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", null, 1) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, uid INTEGER NOT NULL, label TEXT NOT NULL, rx INTEGER NOT NULL, tx INTEGER NOT NULL, wifi_rx INTEGER NOT NULL, mobile_rx INTEGER NOT NULL)")
         db.execSQL("CREATE INDEX idx_snapshots_ts_uid ON snapshots(ts,uid)")
     }
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { /* preserve existing records */ }
-    /** Difference from last capture on the SAME local calendar date; null = no baseline. */
-    fun changes(apps: List<AppTraffic>): Map<Int, TrafficChange>? {
-        val now = java.util.Calendar.getInstance()
-        now.set(java.util.Calendar.HOUR_OF_DAY, 0)
-        now.set(java.util.Calendar.MINUTE, 0)
-        now.set(java.util.Calendar.SECOND, 0)
-        now.set(java.util.Calendar.MILLISECOND, 0)
-        val cutoff = now.timeInMillis
-        val lastTs = readableDatabase.rawQuery(
-            "SELECT MAX(ts) FROM snapshots WHERE ts >= ?", arrayOf(cutoff.toString())
-        ).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else return null }
-        val previous = mutableMapOf<Int, Pair<Long,Long>>()
-        readableDatabase.rawQuery("SELECT uid,rx,tx FROM snapshots WHERE ts=?", arrayOf(lastTs.toString())).use { c ->
-            while (c.moveToNext()) previous[c.getInt(0)] = Pair(c.getLong(1), c.getLong(2))
-        }
-        return apps.mapNotNull { app ->
-            val old = previous[app.uid] ?: return@mapNotNull null
-            app.uid to TrafficChange((app.rx - old.first).coerceAtLeast(0), (app.tx - old.second).coerceAtLeast(0))
-        }.toMap()
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // No schema change in v0.6.2. Never drop users' existing history.
     }
-    fun save(apps: List<AppTraffic>) {
-        if (apps.isEmpty()) return
+
+    /**
+     * Compute deltas and persist as ONE transaction. UI and background workers can
+     * no longer race between changes() and save().
+     * Values are cumulative SINCE MIDNIGHT, not independent per-sample traffic.
+     */
+    fun capture(apps: List<AppTraffic>, capturedAt: Long = System.currentTimeMillis()): CaptureResult {
+        if (apps.isEmpty()) return CaptureResult(null, false)
+        val todayStart = Calendar.getInstance().apply {
+            timeInMillis = capturedAt
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val capturedAt = System.currentTimeMillis()
-            // Give concurrent UI/background transactions distinct monotonically increasing timestamps.
             val latest = db.rawQuery("SELECT MAX(ts) FROM snapshots", null).use { c ->
                 if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else 0L
             }
-            if (latest > 0 && capturedAt >= latest && capturedAt - latest < 60_000L) {
-                val stored = mutableMapOf<Int, Pair<Long, Long>>()
-                db.rawQuery("SELECT uid,rx,tx FROM snapshots WHERE ts=?", arrayOf(latest.toString())).use { c ->
-                    while (c.moveToNext()) stored[c.getInt(0)] = c.getLong(1) to c.getLong(2)
-                }
-                if (stored.size == apps.size && apps.all { stored[it.uid] == (it.rx to it.tx) }) {
-                    db.setTransactionSuccessful()
-                    return
+            val old = mutableMapOf<Int, Pair<Long, Long>>()
+            // Only compare samples belonging to the same local calendar day.
+            if (latest >= todayStart && latest <= capturedAt + 60_000L) {
+                db.rawQuery("SELECT uid,rx,tx FROM snapshots WHERE ts = ?", arrayOf(latest.toString())).use { c ->
+                    while (c.moveToNext()) old[c.getInt(0)] = c.getLong(1) to c.getLong(2)
                 }
             }
-            val now = maxOf(capturedAt, latest + 1L)
-            apps.forEach { a ->
+            val changes: Map<Int, TrafficChange>? = if (old.isEmpty()) null else apps.mapNotNull { a ->
+                val prev = old[a.uid] ?: return@mapNotNull null
+                // A counter reset, timezone change, or modified OS bucket is NOT traffic.
+                val diff = TrafficDelta.calculate(a.rx, a.tx, prev.first, prev.second)
+                if (diff == null) return@mapNotNull null
+                a.uid to TrafficChange(diff.first, diff.second)
+            }.toMap()
+
+            val same = old.size == apps.size && apps.all { a ->
+                old[a.uid] == (a.rx to a.tx)
+            }
+            // Avoid excessive disk writes, even if OS data jitters between refreshes.
+            if (same || (old.isNotEmpty() && capturedAt >= latest && capturedAt - latest < 60_000L)) {
+                db.setTransactionSuccessful()
+                return CaptureResult(changes, false)
+            }
+
+            val stamp = maxOf(capturedAt, latest + 1L)
+            for (a in apps) {
                 db.insertOrThrow("snapshots", null, ContentValues().apply {
-                    put("ts", now); put("uid", a.uid); put("label", a.name); put("rx", a.rx); put("tx", a.tx)
+                    put("ts", stamp); put("uid", a.uid); put("label", a.name)
+                    put("rx", a.rx); put("tx", a.tx)
                     put("wifi_rx", a.wifiRx); put("mobile_rx", a.mobileRx)
                 })
             }
-            // Keep at most 30 days of snapshots to prevent unbounded database growth.
-            db.delete("snapshots", "ts < ?", arrayOf((capturedAt - 30L * 24 * 60 * 60 * 1000).toString()))
+            db.delete("snapshots", "ts < ?", arrayOf(
+                (capturedAt - 30L * 24 * 60 * 60 * 1000).toString()
+            ))
             db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
-    }
-    fun snapshotCount(): Long = readableDatabase.rawQuery("SELECT COUNT(DISTINCT ts) FROM snapshots", null).use { c ->
-        if (c.moveToFirst()) c.getLong(0) else 0
-    }
-    fun recent(limit: Int = 40): List<SavedSnapshot> {
-        val result = mutableListOf<SavedSnapshot>()
-        readableDatabase.rawQuery("SELECT ts, SUM(rx), SUM(tx), COUNT(*) FROM snapshots GROUP BY ts ORDER BY ts DESC LIMIT ?", arrayOf(limit.coerceIn(1,200).toString())).use { c ->
-            while (c.moveToNext()) result.add(SavedSnapshot(c.getLong(0), c.getLong(1), c.getLong(2), c.getInt(3)))
+            return CaptureResult(changes, true)
+        } finally {
+            db.endTransaction()
         }
-        return result
     }
-    fun csv(): String {
-        val output = StringBuilder("timestamp_utc,uid,app,download_bytes,upload_bytes,wifi_download_bytes,mobile_download_bytes\n")
-        readableDatabase.rawQuery("SELECT ts,uid,label,rx,tx,wifi_rx,mobile_rx FROM snapshots ORDER BY ts DESC LIMIT 25000", null).use { c ->
+
+    fun snapshotCount(): Long =
+        readableDatabase.rawQuery("SELECT COUNT(DISTINCT ts) FROM snapshots", null).use { c ->
+            if (c.moveToFirst()) c.getLong(0) else 0L
+        }
+
+    fun recent(limit: Int = 40): List<SavedSnapshot> {
+        val output = mutableListOf<SavedSnapshot>()
+        readableDatabase.rawQuery(
+            "SELECT ts, SUM(rx), SUM(tx), COUNT(*) FROM snapshots GROUP BY ts ORDER BY ts DESC LIMIT ?",
+            arrayOf(limit.coerceIn(1, 100).toString())
+        ).use { c ->
+            while (c.moveToNext()) output += SavedSnapshot(
+                c.getLong(0), c.getLong(1), c.getLong(2), c.getInt(3)
+            )
+        }
+        return output
+    }
+
+    /** Stream large CSV reports; sanitize Excel formulas in labels. */
+    fun exportCsv(writer: Writer) {
+        writer.write("timestamp_utc,uid,app,download_bytes,upload_bytes,wifi_download_bytes,mobile_download_bytes\n")
+        readableDatabase.rawQuery(
+            "SELECT ts,uid,label,rx,tx,wifi_rx,mobile_rx FROM snapshots ORDER BY ts DESC LIMIT 25000", null
+        ).use { c ->
             while (c.moveToNext()) {
-                val time = java.time.Instant.ofEpochMilli(c.getLong(0)).toString()
-                // Prevent spreadsheet formula injection in exported package labels.
-                val label = c.getString(2).replace("\r", " ").replace("\n", " ")
-                val safe = if (label.trimStart().firstOrNull() in listOf('=', '+', '-', '@', '\t')) "'" + label else label
-                val escaped = "\"" + safe.replace("\"", "\"\"") + "\""
-                output.append("$time,${c.getInt(1)},$escaped,${c.getLong(3)},${c.getLong(4)},${c.getLong(5)},${c.getLong(6)}\n")
+                val raw = c.getString(2).replace("\r", " ").replace("\n", " ")
+                val first = raw.trimStart().firstOrNull()
+                val dangerous = first != null && first in charArrayOf('=', '+', '-', '@', '\t')
+                val safe = if (dangerous) "'" + raw else raw
+                val quoted = "\"" + safe.replace("\"", "\"\"") + "\""
+                writer.write("${Instant.ofEpochMilli(c.getLong(0))},${c.getInt(1)},$quoted,${c.getLong(3)},${c.getLong(4)},${c.getLong(5)},${c.getLong(6)}\n")
             }
         }
-        return output.toString()
     }
 }

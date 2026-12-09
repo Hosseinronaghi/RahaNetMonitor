@@ -4,73 +4,115 @@ import android.app.AppOpsManager
 import android.app.usage.NetworkStats
 import android.app.usage.NetworkStatsManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.os.Process
-import android.content.pm.PackageManager
-import android.os.Build
 import java.util.Calendar
 
-data class AppTraffic(val uid: Int, val name: String, val rx: Long, val tx: Long, val wifiRx: Long, val mobileRx: Long,
-                      val wifiTx: Long = 0, val mobileTx: Long = 0)
+/** Android system statistics: aggregated per UID, NOT packet capture or live speed. */
+data class AppTraffic(
+    val uid: Int,
+    val name: String,
+    val rx: Long,
+    val tx: Long,
+    val wifiRx: Long,
+    val mobileRx: Long,
+    val wifiTx: Long = 0,
+    val mobileTx: Long = 0
+)
+data class UsageReport(
+    val apps: List<AppTraffic>,
+    val warnings: List<String>,
+    val capturedAt: Long,
+    val successfulSources: Int,
+    val failedSources: Int
+) {
+    val complete: Boolean get() = failedSources == 0 && successfulSources == 2
+}
 
 class Stats(private val context: Context) {
-    @Volatile var lastWarning: String? = null
-        private set
-    fun hasAccess(): Boolean {
-        val ops = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-        return ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
-    }
-    fun today(): List<AppTraffic> {
-        check(hasAccess()) { "ابتدا مجوز دسترسی به آمار مصرف را فعال کنید" }
-        val start = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+    private val appOps by lazy { context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager }
+    private val network by lazy { context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager }
+
+    fun hasAccess(): Boolean = try {
+        appOps.checkOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName
+        ) == AppOpsManager.MODE_ALLOWED
+    } catch (_: RuntimeException) { false }
+
+    fun today(): UsageReport {
+        if (!hasAccess()) throw SecurityException("دسترسی به آمار مصرف اینترنت فعال نشده است.")
+        val start = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
         val end = System.currentTimeMillis()
-        val network = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
-        data class M(var wr:Long=0, var wt:Long=0, var mr:Long=0, var mt:Long=0)
-        val byUid = mutableMapOf<Int,M>()
-        val errors = mutableListOf<String>()
-        var successfulNetworks = 0
+        if (end <= start) throw IllegalStateException("ساعت دستگاه برای محاسبهٔ آمار معتبر نیست.")
+
+        data class MutableUsage(var wifiRx: Long = 0, var wifiTx: Long = 0,
+                                var mobileRx: Long = 0, var mobileTx: Long = 0)
+        val usage = mutableMapOf<Int, MutableUsage>()
+        val warnings = mutableListOf<String>()
+        var succeeded = 0
+
         for (type in listOf(ConnectivityManager.TYPE_WIFI, ConnectivityManager.TYPE_MOBILE)) {
-            val networkName = if (type == ConnectivityManager.TYPE_WIFI) "Wi-Fi" else "Mobile"
+            val title = if (type == ConnectivityManager.TYPE_WIFI) "Wi-Fi" else "دادهٔ موبایل"
             try {
-                // The platform may reject a null subscriber ID for mobile statistics on
-                // some devices. This must not make the entire dashboard unusable.
+                // querySummary may return null on some devices. Never treat null as empty traffic.
                 val result: NetworkStats = network.querySummary(type, null, start, end)
+                    ?: throw IllegalStateException("منبع آمار پاسخ معتبر برنگرداند")
                 try {
                     val bucket = NetworkStats.Bucket()
                     while (result.hasNextBucket()) {
                         result.getNextBucket(bucket)
                         if (bucket.uid < 0) continue
-                        val m = byUid.getOrPut(bucket.uid) { M() }
+                        val record = usage.getOrPut(bucket.uid) { MutableUsage() }
                         if (type == ConnectivityManager.TYPE_WIFI) {
-                            m.wr += bucket.rxBytes.coerceAtLeast(0L)
-                            m.wt += bucket.txBytes.coerceAtLeast(0L)
+                            record.wifiRx += bucket.rxBytes.coerceAtLeast(0L)
+                            record.wifiTx += bucket.txBytes.coerceAtLeast(0L)
                         } else {
-                            m.mr += bucket.rxBytes.coerceAtLeast(0L)
-                            m.mt += bucket.txBytes.coerceAtLeast(0L)
+                            record.mobileRx += bucket.rxBytes.coerceAtLeast(0L)
+                            record.mobileTx += bucket.txBytes.coerceAtLeast(0L)
                         }
                     }
-                } finally { result.close() }
-                successfulNetworks++
+                    succeeded++
+                } finally {
+                    result.close()
+                }
             } catch (e: SecurityException) {
-                errors.add("$networkName: دسترسی به آمار این شبکه مجاز نیست")
-            } catch (e: IllegalArgumentException) {
-                errors.add("$networkName: آمار این شبکه در دسترس نیست")
-            } catch (e: UnsupportedOperationException) {
-                errors.add("$networkName: این دستگاه از خواندن این آمار پشتیبانی نمی‌کند")
+                warnings += "$title: مجوز خواندن آمار کافی نیست."
+            } catch (e: Exception) {
+                // Explicitly distinguish absent statistics from genuine zero traffic.
+                warnings += "$title: خطا در خواندن آمار (${e.javaClass.simpleName})."
             }
         }
-        if (successfulNetworks == 0) {
-            throw IllegalStateException(errors.joinToString("؛ ").ifBlank { "آمار مصرف شبکه در دسترس نیست" })
-        }
-        lastWarning = errors.takeIf { it.isNotEmpty() }?.joinToString("؛ ")
+        if (succeeded == 0) throw IllegalStateException(
+            "هیچ‌یک از منابع آمار قابل خواندن نیست. " + warnings.joinToString(" ")
+        )
+
         val pm = context.packageManager
-        return byUid.map { (uid,m) ->
-            val apps = pm.getPackagesForUid(uid)
-            val labels = apps?.mapNotNull { pkg ->
-                try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (_: PackageManager.NameNotFoundException) { null }
-            }.orEmpty()
-            val name = labels.distinct().joinToString(" / ").ifEmpty { apps?.joinToString(" / ") ?: "UID $uid (ناشناس/سیستم)" }
-            AppTraffic(uid, name, m.wr + m.mr, m.wt + m.mt, m.wr, m.mr, m.wt, m.mt)
-        }.filter { it.rx + it.tx > 0 }.sortedByDescending { it.rx + it.tx }
+        val apps = usage.map { (uid, m) ->
+            // Android 11+ package visibility can hide package names. Keep UID visible.
+            val packages = try { pm.getPackagesForUid(uid)?.toList().orEmpty() }
+                catch (_: Exception) { emptyList() }
+            val names = packages.mapNotNull { pkg ->
+                try {
+                    @Suppress("DEPRECATION")
+                    val info = pm.getApplicationInfo(pkg, 0)
+                    pm.getApplicationLabel(info).toString().takeIf { it.isNotBlank() }
+                } catch (_: PackageManager.NameNotFoundException) { null }
+            }.distinct()
+            val name = names.joinToString(" / ").ifBlank {
+                if (packages.isEmpty()) "برنامه یا سرویس نامشخص (UID $uid)"
+                else packages.joinToString(" / ")
+            }
+            AppTraffic(uid, name, m.wifiRx + m.mobileRx, m.wifiTx + m.mobileTx,
+                m.wifiRx, m.mobileRx, m.wifiTx, m.mobileTx)
+        }.filter { it.rx > 0 || it.tx > 0 }
+         .sortedByDescending { it.rx + it.tx }
+
+        return UsageReport(apps, warnings, end, succeeded, 2 - succeeded)
     }
 }
