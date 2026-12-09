@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,11 +52,14 @@ data class MonitorUiState(
     val snapshotCount: Long = 0L,
     val backgroundEnabled: Boolean = false,
     val thresholdMiB: Int = 100,
-    val themeMode: String = "dark"
+    val themeMode: String = "dark",
+    val dailyReports: List<DailyReport> = emptyList(),
+    val anomalies: List<UsageAnomaly> = emptyList(),
+    val intervalMinutes: Int = 60
 )
 
 private enum class Section(val label: String) {
-    Overview("خانه"), Apps("برنامه‌ها"), History("تاریخچه"), Settings("تنظیمات")
+    Overview("خانه"), Apps("برنامه‌ها"), History("تاریخچه"), Alerts("غیرعادی"), Settings("تنظیمات")
 }
 
 private fun humanBytes(value: Long): String {
@@ -358,6 +363,9 @@ private fun AppsScreen(state: MonitorUiState, openApp: (AppTraffic) -> Unit, pad
 
 @Composable
 private fun HistoryScreen(state: MonitorUiState, onExport: () -> Unit, pad: PaddingValues) {
+    var selectedDay by remember { mutableLongStateOf(0L) }
+    val selected = state.dailyReports.firstOrNull { it.start == selectedDay }
+        ?: state.dailyReports.firstOrNull()
     LazyColumn(modifier = Modifier.fillMaxSize().padding(pad).testTag("screen_history"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -379,6 +387,46 @@ private fun HistoryScreen(state: MonitorUiState, onExport: () -> Unit, pad: Padd
                 }
             }
         }
+        item { SectionCaption("مصرف روزانه به تفکیک برنامه", "روز را انتخاب کن؛ هر UID فقط یک‌بار و با آخرین برداشت معتبر همان روز حساب می‌شود.") }
+        item {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.dailyReports.forEach { report ->
+                    FilterChip(selected = selected?.start == report.start,
+                        onClick = { selectedDay = report.start },
+                        label = { Text(report.label) })
+                }
+            }
+        }
+        if (selected != null) {
+            item {
+                SurfacePanel {
+                    Text(selected.label, style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold)
+                    Text("دریافت: ${humanBytes(selected.rx)}   |   ارسال: ${humanBytes(selected.tx)}",
+                        style = MaterialTheme.typography.bodyMedium)
+                    Text("آخرین ثبت: " + (selected.latestCapture?.let {
+                        DateFormat.getDateTimeInstance().format(Date(it))
+                    } ?: "نامشخص"), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            items(selected.apps, key = { it.uid }) { entry ->
+                SurfacePanel {
+                    Text(entry.name, fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.bodyMedium)
+                    Text("UID ${entry.uid}   ↓ ${humanBytes(entry.rx)}    ↑ ${humanBytes(entry.tx)}",
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodySmall)
+                    Text("Wi-Fi ↓ ${humanBytes(entry.wifiRx)}    دادهٔ موبایل ↓ ${humanBytes(entry.mobileRx)}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        } else {
+            item { Notice("هنوز برداشت روزانه‌ای ثبت نشده. ثبت دوره‌ای را فعال کن یا از خانه آمار را به‌روزرسانی کن.") }
+        }
+        item { SectionCaption("برداشت‌های خام", "این فهرست برای بررسی زمان برداشت‌هاست، نه جمع‌زدن مقدار آن‌ها.") }
         item { Notice("هر ردیف، مجموع تجمعی روز تا لحظهٔ ثبت است. برای محاسبهٔ مصرف، این برداشت‌ها را با هم جمع نکن.") }
         if (state.history.isEmpty()) item { SurfacePanel {
             Text("هنوز برداشت معتبری ثبت نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -406,10 +454,47 @@ private fun HistoryScreen(state: MonitorUiState, onExport: () -> Unit, pad: Padd
 }
 
 @Composable
+@Composable
+private fun AlertsScreen(state: MonitorUiState, pad: PaddingValues) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(pad).testTag("screen_alerts"),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item { Intro("مصرف غیرعادی", "افزایش‌های قابل توجه نسبت به روزهای قبل") }
+        item { Notice("این هشدار آماری است، نه تشخیص بدافزار. برای تشخیص افزایش غیرمعمول باید حداقل سه روز دادهٔ قبلی برای همان UID وجود داشته باشد. مقدار روز جاری ممکن است هنوز کامل نشده باشد.") }
+        if (state.anomalies.isEmpty()) {
+            item {
+                SurfacePanel {
+                    Text("در داده‌های ثبت‌شده، افزایش غیرعادی قابل اتکا پیدا نشد؛ یا هنوز سابقهٔ کافی وجود ندارد.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        items(state.anomalies, key = { it.uid }) { event ->
+            SurfacePanel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.WarningAmber, null,
+                        tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(23.dp))
+                    Spacer(Modifier.width(9.dp))
+                    Text(event.app, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                    TinyBadge("${DecimalFormat("0.0").format(event.multiplier)}×", urgent = true)
+                }
+                Text("مصرف امروز: ${humanBytes(event.todayBytes)}",
+                    style = MaterialTheme.typography.bodyMedium)
+                Text("میانگین روزهای قبلی: ${humanBytes(event.baselineBytes)}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
 private fun SettingsScreen(
     state: MonitorUiState, onPermission: () -> Unit,
     onBackground: (Boolean) -> Unit, onThreshold: (Int) -> Unit,
-    onTheme: (String) -> Unit, pad: PaddingValues
+    onTheme: (String) -> Unit, onInterval: (Int) -> Unit, pad: PaddingValues
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize().padding(pad).testTag("screen_settings"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
@@ -444,6 +529,24 @@ private fun SettingsScreen(
                 Text("اندروید می‌تواند اجرای دوره‌ای را در حالت خواب یا صرفه‌جویی انرژی به تأخیر بیندازد.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            SurfacePanel {
+                SectionCaption("فاصلهٔ به‌روزرسانی گزارش", "زمان انتخابی درخواست اجرای دوره‌ای است؛ سیستم ممکن است آن را به تأخیر بیندازد.")
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        listOf(30 to "۳۰ دقیقه", 60 to "۱ ساعت", 180 to "۳ ساعت"),
+                        listOf(360 to "۶ ساعت", 720 to "۱۲ ساعت", 1440 to "۲۴ ساعت")
+                    ).forEach { group ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            group.forEach { (minutes, label) ->
+                                FilterChip(selected = state.intervalMinutes == minutes,
+                                    onClick = { onInterval(minutes) }, label = { Text(label) })
+                            }
+                        }
+                    }
+                }
             }
         }
         item {
@@ -492,7 +595,8 @@ fun RahaMonitorApp(
     onExport: () -> Unit,
     onBackground: (Boolean) -> Unit,
     onThreshold: (Int) -> Unit,
-    onTheme: (String) -> Unit
+    onTheme: (String) -> Unit,
+    onInterval: (Int) -> Unit
 ) {
     var section by remember { mutableStateOf(Section.Overview) }
     var selection by remember { mutableStateOf<AppTraffic?>(null) }
@@ -547,6 +651,7 @@ fun RahaMonitorApp(
                                 Section.Overview -> Icons.Outlined.Home
                                 Section.Apps -> Icons.Outlined.Apps
                                 Section.History -> Icons.Outlined.History
+                                Section.Alerts -> Icons.Outlined.WarningAmber
                                 Section.Settings -> Icons.Outlined.Tune
                             }
                             NavigationBarItem(
@@ -566,8 +671,9 @@ fun RahaMonitorApp(
                         { selection = it }, padding)
                     Section.Apps -> AppsScreen(state, { selection = it }, padding)
                     Section.History -> HistoryScreen(state, onExport, padding)
+                    Section.Alerts -> AlertsScreen(state, padding)
                     Section.Settings -> SettingsScreen(state, onOpenPermission, onBackground,
-                        onThreshold, onTheme, padding)
+                        onThreshold, onTheme, onInterval, padding)
                 }
             }
             val item = selection
