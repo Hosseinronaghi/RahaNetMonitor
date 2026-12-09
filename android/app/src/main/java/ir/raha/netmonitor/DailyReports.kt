@@ -7,7 +7,8 @@ import java.text.DateFormat
 
 data class DailyAppUsage(
     val uid: Int, val name: String, val rx: Long, val tx: Long,
-    val wifiRx: Long, val mobileRx: Long, val capturedAt: Long
+    val wifiRx: Long, val mobileRx: Long, val capturedAt: Long,
+    val packageIds: String = "", val attribution: String = "UID_ONLY"
 ) {
     val total: Long get() = rx + tx
 }
@@ -44,14 +45,14 @@ object DailyReports {
         val end = nextDay(start)
         val items = linkedMapOf<Int, DailyAppUsage>()
         db.rawQuery(
-            "SELECT ts,uid,label,rx,tx,wifi_rx,mobile_rx FROM snapshots WHERE ts >= ? AND ts < ? ORDER BY ts DESC",
+            "SELECT ts,uid,label,rx,tx,wifi_rx,mobile_rx,package_ids,attribution FROM snapshots WHERE ts >= ? AND ts < ? ORDER BY ts DESC",
             arrayOf(start.toString(), end.toString())
         ).use { c ->
             while (c.moveToNext()) {
                 val uid = c.getInt(1)
                 if (!items.containsKey(uid)) items[uid] = DailyAppUsage(
                     uid, c.getString(2), c.getLong(3), c.getLong(4),
-                    c.getLong(5), c.getLong(6), c.getLong(0)
+                    c.getLong(5), c.getLong(6), c.getLong(0), c.getString(7), c.getString(8)
                 )
             }
         }
