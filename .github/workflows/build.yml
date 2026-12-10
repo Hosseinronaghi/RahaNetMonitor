@@ -65,5 +65,5 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-android-debug-0.6.2-rc3
+          name: RahaNetMonitor-android-debug-0.6.3-rc4
           path: android/app/build/outputs/apk/debug/*.apk
