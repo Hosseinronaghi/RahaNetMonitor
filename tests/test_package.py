@@ -72,8 +72,8 @@ class SourceIntegrity(unittest.TestCase):
 
     def test_attribution_and_reporting_features(self):
         source = file("android/app/src/main/java/ir/raha/netmonitor/Stats.kt")
-        self.assertIn("sourceId: String", source)
-        self.assertIn("packages: List<String>", source)
+        self.assertIn("val uid: Int", source)
+        self.assertIn("packageIds: List<String>", source)
         self.assertIn("getPackagesForUid", source)
         self.assertIn("شناسهٔ برنامه یا سرویس", source)
         reports = file("android/app/src/main/java/ir/raha/netmonitor/DailyReports.kt")
