@@ -461,7 +461,6 @@ private fun HistoryScreen(state: MonitorUiState, onExport: () -> Unit, pad: Padd
 }
 
 @Composable
-@Composable
 private fun AlertsScreen(state: MonitorUiState, pad: PaddingValues) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(pad).testTag("screen_alerts"),
@@ -687,13 +686,14 @@ fun RahaMonitorApp(
             if (item != null) ModalBottomSheet(onDismissRequest = { selection = null }) {
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                    Intro(item.name, "منبع ثبت مصرف: ${item.sourceId}")
+                    Intro(item.name, "منبع ثبت مصرف: ${item.uid}")
                     SurfacePanel {
                         SectionCaption("منبع ثبت‌شده")
                         Text("شناسهٔ سیستم: UID ${item.uid}", style = MaterialTheme.typography.bodyMedium)
                         Text("بسته‌های شناسایی‌شده: " + (item.packageIds.takeIf { it.isNotEmpty() }?.joinToString("، ")
                             ?: "اندروید شناسهٔ بسته‌ای در اختیار برنامه قرار نداده است."),
                             style = MaterialTheme.typography.bodySmall)
+                        Text(item.attributionDetail, style = MaterialTheme.typography.bodySmall)
                         Text("سطح انتساب: " + when(item.attribution) {
                             "PACKAGE_UID" -> "بستهٔ شناسایی‌شده"
                             "SHARED_UID" -> "شناسهٔ مشترک چند بسته؛ سهم هرکدام تفکیک‌پذیر نیست"
