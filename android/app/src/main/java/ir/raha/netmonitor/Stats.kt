@@ -19,13 +19,11 @@ data class AppTraffic(
     val mobileRx: Long,
     val wifiTx: Long = 0,
     val mobileTx: Long = 0,
-    val sourceId: String = "UID $uid",
-    val packages: List<String> = emptyList(),
-    val attribution: String = "هویت در سطح UID",
-    val attributionDetail: String = "آمار مصرف از Android NetworkStatsManager",
     val packageIds: List<String> = emptyList(),
     val sourceType: String = "uid",
-    val attribution: String = "UID_ONLY"
+    val attribution: String = "UID_ONLY",
+    val attributionDetail: String = ""
+
 )
 data class UsageReport(
     val apps: List<AppTraffic>,
@@ -74,7 +72,7 @@ class Stats(private val context: Context) {
                     val bucket = NetworkStats.Bucket()
                     while (result.hasNextBucket()) {
                         result.getNextBucket(bucket)
-                        if (bucket.uid < 0) continue
+                        if (bucket.uid == -1) continue // aggregate, not a separate consumer
                         val record = usage.getOrPut(bucket.uid) { MutableUsage() }
                         if (type == ConnectivityManager.TYPE_WIFI) {
                             record.wifiRx += bucket.rxBytes.coerceAtLeast(0L)
@@ -112,6 +110,8 @@ class Stats(private val context: Context) {
                 } catch (_: PackageManager.NameNotFoundException) { null }
             }.distinct()
             val systemUid = when (uid) {
+                -4 -> "ترافیک اشتراک اینترنت / Tethering (UID -4)"
+                -3 -> "برنامه‌های حذف‌شده (UID -3)"
                 0 -> "ریشهٔ سیستم / Root (UID 0)"
                 1000 -> "سیستم‌عامل اندروید (UID 1000)"
                 1001 -> "سرویس تلفن (UID 1001)"
@@ -125,6 +125,7 @@ class Stats(private val context: Context) {
                 packages.size > 1 -> names.joinToString(" / ").ifBlank { packages.joinToString(" / ") }
                 packages.size == 1 -> names.firstOrNull() ?: packages.first()
                 systemUid != null -> systemUid
+                uid < 0 -> "گروه حسابداری اندروید UID $uid"
                 uid < 10000 -> "سرویس سیستمی اندروید • UID $uid"
                 else -> "شناسهٔ برنامه یا سرویس • UID $uid"
             }
@@ -141,7 +142,8 @@ class Stats(private val context: Context) {
             }
             AppTraffic(uid, identity, m.wifiRx + m.mobileRx, m.wifiTx + m.mobileTx,
                 m.wifiRx, m.mobileRx, m.wifiTx, m.mobileTx,
-                "UID $uid", packages, confidence, detail)
+                packages, if (packages.size > 1) "shared_uid" else if (packages.size == 1) "package" else "uid",
+                if (packages.size > 1) "SHARED_UID" else if (packages.size == 1) "PACKAGE_UID" else "UID_ONLY", detail)
         }.filter { it.rx > 0 || it.tx > 0 }
          .sortedByDescending { it.rx + it.tx }
 
