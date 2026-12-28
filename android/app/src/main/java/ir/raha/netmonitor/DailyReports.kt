@@ -46,7 +46,7 @@ object DailyReports {
         val end = nextDay(start)
         val items = linkedMapOf<Int, DailyAppUsage>()
         db.rawQuery(
-            "SELECT ts,uid,label,rx,tx,wifi_rx,mobile_rx,package_ids,attribution,wifi_tx,mobile_tx FROM snapshots WHERE id IN (SELECT MAX(id) FROM snapshots WHERE ts >= ? AND ts < ? GROUP BY uid) ORDER BY ts DESC",
+            "SELECT ts,uid,label,rx,tx,wifi_rx,mobile_rx,package_ids,attribution,wifi_tx,mobile_tx FROM snapshots WHERE id IN (SELECT id FROM snapshots WHERE ts >= ? AND ts < ? GROUP BY uid HAVING MAX(ts)) ORDER BY ts DESC",
             arrayOf(start.toString(), end.toString())
         ).use { c ->
             while (c.moveToNext()) {
@@ -86,7 +86,9 @@ object DailyReports {
                     a.packageIds.isNotBlank() && it.packageIds == a.packageIds }?.total
             }
             if (samples.size < 3) continue
-            val baseline = samples.sorted()[samples.size / 2]
+            val values = samples.sorted()
+            val middle = values.size / 2
+            val baseline = if (values.size % 2 == 0) values[middle-1] + (values[middle]-values[middle-1])/2 else values[middle]
             val floor = 100L * 1024 * 1024
             val threshold = maxOf(floor, (baseline.toDouble() * 2.5).toLong())
             if (a.total >= threshold && baseline > 0L) {

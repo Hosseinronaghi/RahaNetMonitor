@@ -134,6 +134,7 @@ internal sealed partial class Dashboard {
         settings.Controls.Add(new Label {AutoSize=true,Text="هشدار مصرف روزانه • مبی‌بایت"});
         int[] budgets={0,500,1024,2048,5120,10240};
         settings.Controls.Add(Pick(new[]{"خاموش","۵۰۰","۱۰۲۴","۲۰۴۸","۵۱۲۰","۱۰۲۴۰"},Array.IndexOf(budgets,options.Limit),i=>{options=options with{Limit=budgets[i]};SaveOptions();}));
+        AddArchive(settings);
         AddPage("تنظیمات",settings);
         Theme();
         tray.Icon=Icon;tray.Visible=true;tray.Text="Raha Net Monitor";tray.ContextMenuStrip=new ContextMenuStrip();

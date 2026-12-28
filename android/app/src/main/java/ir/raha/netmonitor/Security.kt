@@ -65,7 +65,7 @@ private fun inspect(ctx:Context,pkg:String,uid:Int):String {
     val finger=certs?.joinToString("\n"){ cert->MessageDigest.getInstance("SHA-256").digest(cert.toByteArray()).joinToString(""){b->"%02X".format(b)} }.orEmpty()
     val watch=mapOf("RECORD_AUDIO" to "میکروفن","CAMERA" to "دوربین","READ_SMS" to "پیامک","READ_CONTACTS" to "مخاطبین","ACCESS_FINE_LOCATION" to "مکان دقیق","ACCESS_BACKGROUND_LOCATION" to "مکان پس‌زمینه","READ_CALL_LOG" to "تماس‌ها")
     val granted=data.requestedPermissions?.mapIndexedNotNull {i,p->
-        if(((data.requestedPermissionsFlags?.getOrNull(i)?:0) and PackageManager.REQUESTED_PERMISSION_GRANTED)!=0)watch[p.removePrefix("android.permission.")] else null
+        if(((data.requestedPermissionsFlags?.getOrNull(i)?:0) and android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED)!=0)watch[p.removePrefix("android.permission.")] else null
     }.orEmpty().sorted()
     val prefs=ctx.getSharedPreferences("raha_security",Context.MODE_PRIVATE)
     val key="$pkg:$uid:${data.firstInstallTime}"

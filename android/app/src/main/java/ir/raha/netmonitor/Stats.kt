@@ -36,6 +36,7 @@ data class UsageReport(
 }
 
 class Stats(private val context: Context) {
+    private val namesCache=android.util.LruCache<String,String>(300)
     private val appOps by lazy { context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager }
     private val network by lazy { context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager }
 
@@ -102,13 +103,14 @@ class Stats(private val context: Context) {
         val pm = context.packageManager
         val apps = usage.map { (uid, m) ->
             // The UID is always the actual OS accounting identity, even if a name is hidden.
-            val packages = try { pm.getPackagesForUid(uid)?.toList().orEmpty().distinct() }
+            val packages = try { pm.getPackagesForUid(uid)?.toList().orEmpty().distinct().sorted() }
                 catch (_: Exception) { emptyList() }
             val names = packages.mapNotNull { pkg ->
                 try {
                     @Suppress("DEPRECATION")
                     val info = pm.getApplicationInfo(pkg, 0)
-                    pm.getApplicationLabel(info).toString().takeIf { it.isNotBlank() }
+                    val key = pkg + ":" + info.sourceDir
+                    namesCache.get(key) ?: pm.getApplicationLabel(info).toString().takeIf { it.isNotBlank() }?.also { namesCache.put(key,it) }
                 } catch (_: PackageManager.NameNotFoundException) { null }
             }.distinct()
             val systemUid = when (uid) {

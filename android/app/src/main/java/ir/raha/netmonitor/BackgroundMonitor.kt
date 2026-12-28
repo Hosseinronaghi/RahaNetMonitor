@@ -68,8 +68,9 @@ class SampleWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
             val stats = Stats(applicationContext)
             if (!stats.hasAccess()) return@withContext Result.failure()
             val report = stats.today()
+            runCatching { UsageWidget.refresh(applicationContext,report) }
             // Partial stats are displayable but MUST NOT overwrite complete baselines.
-            if (!report.complete || report.apps.isEmpty()) return@withContext Result.success()
+            if (!report.complete) return@withContext Result.success()
             History(applicationContext).use { history ->
                 history.reconcile(stats, report.capturedAt)
                 val capture = history.capture(report.apps, report.capturedAt)

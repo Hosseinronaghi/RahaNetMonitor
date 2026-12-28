@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "ir.raha.netmonitor"
     compileSdk = 35
-    defaultConfig { applicationId = "ir.raha.netmonitor"; minSdk = 26; targetSdk = 35; versionCode = 13; versionName = "0.10.0"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
+    defaultConfig { applicationId = "ir.raha.netmonitor"; minSdk = 26; targetSdk = 35; versionCode = 14; versionName = "0.11.0"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
     defaultConfig.resValue("string", "app_name", "Raha Net Monitor")
     buildTypes {
         getByName("debug") {
@@ -17,6 +17,13 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+        create("preview") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            resValue("string", "app_name", "Raha Net Monitor Preview")
+            applicationIdSuffix = ".preview"
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     buildFeatures { compose = true }

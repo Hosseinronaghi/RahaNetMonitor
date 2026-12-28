@@ -54,7 +54,7 @@ jobs:
           path: windows-lite/*.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-windows-x64-0.10.0
+          name: RahaNetMonitor-windows-x64-0.11.0
           path: windows-publish/
   android:
     needs: source-checks
@@ -74,16 +74,27 @@ jobs:
           test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Android unit tests
+      - name: Compile, unit tests, lint and optimized preview
         working-directory: android
-        run: gradle --no-daemon testDebugUnitTest
-      - name: Android lint
-        working-directory: android
-        run: gradle --no-daemon lintDebug
-      - name: Build debug APK
-        working-directory: android
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug assembleDebugAndroidTest assemblePreview lintDebug
+      - name: Verify package, certificate and aligned APK
+        shell: bash
+        run: |
+          apk=$(find android/app/build/outputs/apk/preview -name '*.apk' -print -quit)
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/zipalign" -c 4 "$apk"
+          "$tools/aapt" dump badging "$apk" > manifest.txt
+          grep "^package: name='ir.raha.netmonitor.preview'" manifest.txt
+          sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-android-debug-0.10.0
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: RahaNetMonitor-android-Preview-0.11.0
+          path: android/app/build/outputs/apk/preview/*.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-test-results
+          path: |
+            android/app/build/reports/lint-results-debug.html
+            android/app/build/test-results/testDebugUnitTest/*.xml

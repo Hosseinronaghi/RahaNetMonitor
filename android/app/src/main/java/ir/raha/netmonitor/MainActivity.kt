@@ -28,7 +28,21 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        var exportDay by mutableStateOf<Long?>(null)
+        var exportDay:Long? = null
+        savedStateRegistry.registerSavedStateProvider("raha_export") { Bundle().apply { exportDay?.let { putLong("day",it) } } }
+        savedStateRegistry.consumeRestoredStateForKey("raha_export")?.let { if(it.containsKey("day"))exportDay=it.getLong("day") }
+        var pendingRestore by mutableStateOf<android.net.Uri?>(null)
+        val backup=registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->
+            if(uri!=null)lifecycleScope.launch {
+                try {
+                    withContext(Dispatchers.IO){
+                        requireNotNull(contentResolver.openOutputStream(uri)).bufferedWriter().use{SnapshotBackup.write(history.readableDatabase,it)}
+                    }
+                    Toast.makeText(this@MainActivity,"پشتیبان تاریخچه ذخیره شد",Toast.LENGTH_SHORT).show()
+                } catch(e:Exception){Toast.makeText(this@MainActivity,"ذخیره ناموفق بود",Toast.LENGTH_LONG).show()}
+            }
+        }
+        val restore=registerForActivityResult(ActivityResultContracts.OpenDocument()){ pendingRestore=it }
         val filePicker = registerForActivityResult(
             ActivityResultContracts.CreateDocument("text/csv")
         ) { uri ->
@@ -80,6 +94,7 @@ class MainActivity : ComponentActivity() {
                     try {
                         val value = withContext(Dispatchers.IO) {
                             val report = collector.today()
+                            runCatching { UsageWidget.refresh(applicationContext,report) }
                             val saved = if (report.complete) {
                                 history.capture(report.apps, report.capturedAt)
                             } else CaptureResult(null, false)
@@ -138,7 +153,28 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            pendingRestore?.let { uri ->
+                androidx.compose.material3.AlertDialog(onDismissRequest={pendingRestore=null},
+                    title={androidx.compose.material3.Text("بازیابی تاریخچه؟")},
+                    text={androidx.compose.material3.Text("فقط فایل خودتان را انتخاب کنید. ردیف‌های جدید ۳۰ روز اخیر افزوده می‌شوند و اطلاعات موجود باقی می‌مانند.")},
+                    confirmButton={androidx.compose.material3.TextButton(onClick={
+                        pendingRestore=null
+                        lifecycleScope.launch {
+                            try {
+                                val count=withContext(Dispatchers.IO){
+                                    require((contentResolver.openAssetFileDescriptor(uri,"r")?.use{it.length}?:-1L)<=100000000)
+                                    requireNotNull(contentResolver.openInputStream(uri)).bufferedReader().use{SnapshotBackup.read(history.writableDatabase,it)}
+                                }
+                                Toast.makeText(this@MainActivity,"$count ردیف بازیابی شد",Toast.LENGTH_LONG).show()
+                                resumeCount++
+                            } catch(e:Exception){Toast.makeText(this@MainActivity,"بازیابی انجام نشد. فایل را بررسی کنید.",Toast.LENGTH_LONG).show()}
+                        }
+                    }){androidx.compose.material3.Text("بازیابی")}},
+                    dismissButton={androidx.compose.material3.TextButton(onClick={pendingRestore=null}){androidx.compose.material3.Text("انصراف")}})
+            }
             RahaMonitorApp(
+                onBackup={backup.launch("raha-history.rnh")},
+                onRestore={restore.launch(arrayOf("*/*"))},
                 state = MonitorUiState(
                     permission = permission,
                     loading = loading,

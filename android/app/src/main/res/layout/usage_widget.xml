@@ -1,0 +1,4 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_open" android:orientation="vertical" android:background="#102E47" android:gravity="center_vertical" android:padding="14dp" android:layout_width="match_parent" android:layout_height="match_parent">
+<TextView android:id="@+id/widget_time" android:text="رها • برای مشاهده لمس کنید" android:textColor="#E8F3F7" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="end" android:textSize="13sp" />
+<TextView android:id="@+id/widget_bytes" android:text="—" android:textColor="#72EBD5" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="end" android:textSize="16sp" />
+</LinearLayout>

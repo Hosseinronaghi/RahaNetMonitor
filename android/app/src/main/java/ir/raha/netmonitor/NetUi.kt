@@ -545,6 +545,7 @@ private fun AlertsScreen(state: MonitorUiState, pad: PaddingValues) {
 
 @Composable
 private fun SettingsScreen(
+    onBackup:()->Unit,onRestore:()->Unit,
     state: MonitorUiState, onPermission: () -> Unit,
     onBackground: (Boolean) -> Unit, onThreshold: (Int) -> Unit,
     onTheme: (String) -> Unit, onInterval: (Int) -> Unit, pad: PaddingValues
@@ -554,7 +555,12 @@ private fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Intro("تنظیمات", "دسترسی‌ها، پایش و ظاهر برنامه") }
         if (!state.permission) item { AccessPanel(onPermission, compact = true) }
-        else item { SurfacePanel {
+        item { SurfacePanel{
+            SectionCaption("پشتیبان تاریخچه","فایل محلی حاوی نام و مصرف برنامه‌هاست. در جای امن نگه دارید.")
+            TextButton(onClick=onBackup){Text("ذخیرهٔ پشتیبان")}
+            TextButton(onClick=onRestore){Text("بازیابی بدون جایگزینی")}
+        } }
+        if (state.permission) item { SurfacePanel {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.VerifiedUser, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(9.dp))
@@ -631,7 +637,7 @@ private fun SettingsScreen(
                 Text("اطلاعات ثبت‌شده در حافظهٔ محلی دستگاه می‌مانند. برنامه از VPN محلی استفاده نمی‌کند و ترافیک رمزنگاری‌شده یا مقصد هر اتصال را نمی‌خواند.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("نسخهٔ ۰.۱۰.۰ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی",
+                Text("نسخهٔ ۰.۱۱.۰ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -642,6 +648,7 @@ private fun SettingsScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RahaMonitorApp(
+    onBackup:()->Unit,onRestore:()->Unit,
     state: MonitorUiState,
     onRefresh: () -> Unit,
     onOpenPermission: () -> Unit,
@@ -725,7 +732,7 @@ fun RahaMonitorApp(
                     Section.Apps -> AppsScreen(state, { selection = it }, padding)
                     Section.History -> HistoryScreen(state, onExport, padding)
                     Section.Alerts -> AlertsScreen(state, padding)
-                    Section.Settings -> SettingsScreen(state, onOpenPermission, onBackground,
+                    Section.Settings -> SettingsScreen(onBackup,onRestore,state, onOpenPermission, onBackground,
                         onThreshold, onTheme, onInterval, padding)
                 }
             }
