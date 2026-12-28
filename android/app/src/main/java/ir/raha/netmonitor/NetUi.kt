@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +16,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +43,15 @@ import java.text.DecimalFormat
 import java.util.Calendar
 import java.util.Date
 
+private val rahaFont = FontFamily(Font(R.font.vazirmatn_regular), Font(R.font.vazirmatn_bold,FontWeight.Bold))
+private val typography = Typography().let { t -> t.copy(
+    displayLarge=t.displayLarge.copy(fontFamily=rahaFont),displayMedium=t.displayMedium.copy(fontFamily=rahaFont),displaySmall=t.displaySmall.copy(fontFamily=rahaFont),
+    headlineLarge=t.headlineLarge.copy(fontFamily=rahaFont),headlineMedium=t.headlineMedium.copy(fontFamily=rahaFont),headlineSmall=t.headlineSmall.copy(fontFamily=rahaFont),
+    titleLarge=t.titleLarge.copy(fontFamily=rahaFont),titleMedium=t.titleMedium.copy(fontFamily=rahaFont),titleSmall=t.titleSmall.copy(fontFamily=rahaFont),
+    bodyLarge=t.bodyLarge.copy(fontFamily=rahaFont),bodyMedium=t.bodyMedium.copy(fontFamily=rahaFont),bodySmall=t.bodySmall.copy(fontFamily=rahaFont),
+    labelLarge=t.labelLarge.copy(fontFamily=rahaFont),labelMedium=t.labelMedium.copy(fontFamily=rahaFont),labelSmall=t.labelSmall.copy(fontFamily=rahaFont)
+) }
+private fun String.fa() = map { if (it in '0'..'9') '۰' + (it-'0') else it }.joinToString("")
 private val aqua = Color(0xFF35CEAE)
 private val sky = Color(0xFF72A7F8)
 private val darkBase = Color(0xFF0D1522)
@@ -59,15 +76,15 @@ data class MonitorUiState(
 )
 
 private enum class Section(val label: String) {
-    Overview("خانه"), Apps("برنامه‌ها"), History("تاریخچه"), Alerts("غیرعادی"), Settings("تنظیمات")
+    Overview("خانه"), Apps("برنامه‌ها"), Alerts("امنیت"), History("گزارش"), Settings("تنظیمات")
 }
 
 private fun humanBytes(value: Long): String {
     var amount = value.toDouble().coerceAtLeast(0.0)
-    val suffixes = arrayOf("B", "KB", "MB", "GB", "TB")
+    val suffixes = arrayOf("بایت","کیبی‌بایت","مبی‌بایت","گیبی‌بایت","تبی‌بایت")
     var index = 0
     while (amount >= 1024 && index < suffixes.lastIndex) { amount /= 1024; index++ }
-    return "${DecimalFormat("0.#").format(amount)} ${suffixes[index]}"
+    return "${DecimalFormat("0.#").format(amount)} ${suffixes[index]}".fa()
 }
 
 @Composable
@@ -269,7 +286,7 @@ private fun AppUsageRow(app: AppTraffic, largest: Long, onClick: () -> Unit, sho
 @Composable
 private fun OverviewScreen(
     state: MonitorUiState, onPermission: () -> Unit, onRefresh: () -> Unit,
-    openApp: (AppTraffic) -> Unit, pad: PaddingValues
+    openApp: (AppTraffic) -> Unit, pad: PaddingValues, security: () -> Unit
 ) {
     val apps = state.report?.apps.orEmpty()
     LazyColumn(
@@ -278,7 +295,25 @@ private fun OverviewScreen(
         verticalArrangement = Arrangement.spacedBy(15.dp)
     ) {
         item {
-            Intro("نگاه کلی", "مصرف شبکه در یک نگاه، بدون حدس‌زدن دربارهٔ داده‌ها")
+            val report = state.report
+            val rx = apps.sumOf { it.rx }
+            val tx = apps.sumOf { it.tx }
+            val total = rx + tx
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF123453),Color(0xFF09575D))))
+                .padding(20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(if (report?.complete == false) "مجموع امروز • دادهٔ ناقص" else "مصرف امروز", color=Color.White)
+                Text(if(report!=null) humanBytes(total) else "—",style=MaterialTheme.typography.headlineMedium,
+                    fontWeight=FontWeight.Bold,color=Color.White)
+                if (report!=null) {
+                    val ratio = rx.toFloat()/total.coerceAtLeast(1)
+                    if(total>0) Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(sky)) {
+                        Box(Modifier.fillMaxWidth(ratio.coerceIn(0f,1f)).fillMaxHeight().background(aqua))
+                    }
+                    Text("تا " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(report.capturedAt)).fa() +
+                        "   •   " + apps.size.toString().fa() + " منبع", color=Color(0xFFD2EFF4))
+                }
+            }
         }
         if (!state.permission) item { AccessPanel(onPermission) }
         if (state.error != null) item { Notice(state.error, true) }
@@ -292,6 +327,11 @@ private fun OverviewScreen(
                     true, Modifier.weight(1f))
                 OverviewMetric("آپلود", state.report?.let { humanBytes(it.apps.sumOf { a -> a.tx }) } ?: "—",
                     false, Modifier.weight(1f))
+            }
+        }
+        if(state.anomalies.isNotEmpty()) item {
+            FilledTonalButton(onClick=security,modifier=Modifier.fillMaxWidth()) {
+                Text("${state.anomalies.size} افزایش مصرف برای بررسی".fa())
             }
         }
         item { UsageTrend(state.history) }
@@ -318,8 +358,8 @@ private fun OverviewScreen(
 
 @Composable
 private fun AppsScreen(state: MonitorUiState, openApp: (AppTraffic) -> Unit, pad: PaddingValues) {
-    var query by remember { mutableStateOf("") }
-    var order by remember { mutableStateOf("total") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var order by rememberSaveable { mutableStateOf("total") }
     val apps = remember(query, order, state.report) {
         val filtered = state.report?.apps.orEmpty().filter {
             it.name.contains(query, true) || it.packageIds.any { id -> id.contains(query,true) } || it.uid.toString().contains(query)
@@ -364,7 +404,7 @@ private fun AppsScreen(state: MonitorUiState, openApp: (AppTraffic) -> Unit, pad
 
 @Composable
 private fun HistoryScreen(state: MonitorUiState, onExport: (Long?) -> Unit, pad: PaddingValues) {
-    var selectedDay by remember { mutableLongStateOf(0L) }
+    var selectedDay by rememberSaveable { mutableLongStateOf(0L) }
     val selected = state.dailyReports.firstOrNull { it.start == selectedDay }
         ?: state.dailyReports.firstOrNull()
     LazyColumn(modifier = Modifier.fillMaxSize().padding(pad).testTag("screen_history"),
@@ -422,7 +462,7 @@ private fun HistoryScreen(state: MonitorUiState, onExport: (Long?) -> Unit, pad:
                         Text("شناسهٔ بسته: ${entry.packageIds}", color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall)
                     }
-                    Text("سطح انتساب: ${entry.attribution}", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text("منبع: ${when(entry.attribution) { "PACKAGE_UID" -> "بستهٔ برنامه" ; "SHARED_UID" -> "شناسهٔ مشترک"; else -> "شناسهٔ سیستم" }}", color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall)
                     Text("UID ${entry.uid}   ↓ ${humanBytes(entry.rx)}    ↑ ${humanBytes(entry.tx)}",
                         color = MaterialTheme.colorScheme.primary,
@@ -587,7 +627,7 @@ private fun SettingsScreen(
                 Text("اطلاعات ثبت‌شده در حافظهٔ محلی دستگاه می‌مانند. برنامه از VPN محلی استفاده نمی‌کند و ترافیک رمزنگاری‌شده یا مقصد هر اتصال را نمی‌خواند.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("نسخهٔ ۰.۷.۰ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی",
+                Text("نسخهٔ ۰.۸.۰ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -607,7 +647,7 @@ fun RahaMonitorApp(
     onTheme: (String) -> Unit,
     onInterval: (Int) -> Unit
 ) {
-    var section by remember { mutableStateOf(Section.Overview) }
+    var section by rememberSaveable { mutableStateOf(Section.Overview) }
     var selection by remember { mutableStateOf<AppTraffic?>(null) }
     val dark = when (state.themeMode) {
         "light" -> false
@@ -624,7 +664,7 @@ fun RahaMonitorApp(
         surfaceVariant = Color(0xFFE5EBF0), onSurfaceVariant = Color(0xFF526372)
     )
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        MaterialTheme(colorScheme = colors) {
+        MaterialTheme(colorScheme = colors, typography = typography) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 topBar = {
@@ -638,7 +678,7 @@ fun RahaMonitorApp(
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(8.dp).size(22.dp))
                                 }
-                                Text("Raha Net Monitor", style = MaterialTheme.typography.titleMedium,
+                                Text("رها نت‌مانیتور", style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold)
                             }
                         },
@@ -660,7 +700,7 @@ fun RahaMonitorApp(
                                 Section.Overview -> Icons.Outlined.Home
                                 Section.Apps -> Icons.Outlined.Apps
                                 Section.History -> Icons.Outlined.History
-                                Section.Alerts -> Icons.Outlined.WarningAmber
+                                Section.Alerts -> Icons.Outlined.Shield
                                 Section.Settings -> Icons.Outlined.Tune
                             }
                             NavigationBarItem(
@@ -677,7 +717,7 @@ fun RahaMonitorApp(
             ) { padding ->
                 when (section) {
                     Section.Overview -> OverviewScreen(state, onOpenPermission, onRefresh,
-                        { selection = it }, padding)
+                        { selection = it }, padding) { section = Section.Alerts }
                     Section.Apps -> AppsScreen(state, { selection = it }, padding)
                     Section.History -> HistoryScreen(state, onExport, padding)
                     Section.Alerts -> AlertsScreen(state, padding)
@@ -687,7 +727,7 @@ fun RahaMonitorApp(
             }
             val item = selection
             if (item != null) ModalBottomSheet(onDismissRequest = { selection = null }) {
-                Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Intro(item.name, "منبع ثبت مصرف: ${item.uid}")
                     SurfacePanel {

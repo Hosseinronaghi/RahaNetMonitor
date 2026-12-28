@@ -55,7 +55,8 @@ internal static class TcpOwners
                 int pid = (int)r.Pid;
                 if (!processNames.TryGetValue(pid, out var process)) {
                     try { using var proc = Process.GetProcessById(pid); process = proc.ProcessName; }
-                    catch { process = "(unknown / protected)"; }
+                    catch (System.ComponentModel.Win32Exception) { process = $"PID {pid} • دسترسی محدود"; }
+                    catch { process = $"PID {pid} • نام در دسترس نیست"; }
                     processNames[pid] = process;
                 }
                 rows.Add(new Connection((int)r.Pid, process,
@@ -94,7 +95,7 @@ internal sealed class ConnectionsWindow : Form
         Text = "اتصال‌های TCP برنامه‌ها — IPv4";
         Size = new Size(950, 610); MinimumSize = new Size(700, 440);
         StartPosition = FormStartPosition.CenterParent;
-        Font = new Font("Segoe UI", 10);
+        Font = Brand.Font(10);
         RightToLeft = RightToLeft.Yes; RightToLeftLayout = true;
         _grid.Columns.Add("process", "برنامه"); _grid.Columns.Add("pid", "PID");
         _grid.Columns.Add("local", "مبدأ"); _grid.Columns.Add("remote", "مقصد");

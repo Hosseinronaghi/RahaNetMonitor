@@ -101,6 +101,7 @@ internal sealed class TrafficGraph : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
+        if (Height < 16 || Width < 16) return;
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
         using var gridPen = new Pen(Color.FromArgb(48, 57, 73));
         for (int i = 1; i < 5; i++) { float y = Height * i / 5f; g.DrawLine(gridPen, 0, y, Width, y); }
@@ -118,7 +119,7 @@ internal sealed class TrafficGraph : Control
     }
 }
 
-internal sealed class Dashboard : Form
+internal sealed partial class Dashboard : Form
 {
     private readonly NetCollector _collector = new();
     private readonly JsonlHistory _history = new();
@@ -126,7 +127,7 @@ internal sealed class Dashboard : Form
     private readonly Label _down = NewLabel("در حال اندازه‌گیری…", 22, Color.FromArgb(65, 200, 158));
     private readonly Label _up = NewLabel("در حال اندازه‌گیری…", 22, Color.FromArgb(94, 166, 241));
     private readonly Label _total = NewLabel("۰ B", 12, Color.WhiteSmoke);
-    private readonly Label _status = NewLabel("", 10, Color.Silver);
+
     private readonly TrafficGraph _graph = new() { Dock = DockStyle.Fill, Margin = new Padding(8) };
     private readonly DataGridView _adapters = new() { Dock = DockStyle.Fill, ReadOnly = true,
         AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, BackgroundColor = Color.FromArgb(24, 29, 41),
@@ -142,61 +143,13 @@ internal sealed class Dashboard : Form
     private readonly Button _connectionsButton = new() { Text = "اتصال‌های TCP برنامه‌ها", AutoSize = true };
     public Dashboard()
     {
-        Text = "Raha Net Monitor — نسخهٔ نامزد انتشار ۰.۷.۰";
-        Icon = RahaBrandIcon.Create();
-        MinimumSize = new Size(760, 640); Size = new Size(1010, 780);
-        StartPosition = FormStartPosition.CenterScreen; BackColor = Color.FromArgb(17, 21, 30);
-        Font = new Font("Segoe UI", 10); RightToLeft = RightToLeft.Yes; RightToLeftLayout = true;
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(20), RowCount = 7,
-            ColumnCount = 1, BackColor = BackColor };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 125));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 52));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 48));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 45));
-        Controls.Add(root);
-        var header = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
-        header.Controls.Add(NewLabel("رها | پایش اینترنت", 23, Color.White));
-        root.Controls.Add(header, 0, 0);
-        var cards = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3 };
-        for (int i = 0; i < 3; i++) cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100 / 3f));
-        cards.Controls.Add(Card("سرعت دانلود", _down), 0, 0);
-        cards.Controls.Add(Card("سرعت آپلود", _up), 1, 0);
-        cards.Controls.Add(Card("مصرف از زمان اجرای برنامه", _total), 2, 0);
-        root.Controls.Add(cards, 0, 1);
-        root.Controls.Add(NewLabel("نمودار زنده | سبز: دانلود  •  آبی: آپلود", 12, Color.WhiteSmoke), 0, 2);
-        root.Controls.Add(_graph, 0, 3);
-        root.Controls.Add(NewLabel("کارت‌های شبکهٔ فعال (حجم تجمعی گزارش‌شده توسط سیستم)", 12, Color.WhiteSmoke), 0, 4);
-        _adapters.ColumnCount = 3;
-        _adapters.Columns[0].Name = "کارت شبکه"; _adapters.Columns[1].Name = "دریافت در بازه"; _adapters.Columns[2].Name = "ارسال در بازه";
-        _adapters.EnableHeadersVisualStyles = false;
-        _adapters.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(38, 45, 62);
-        _adapters.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-        _adapters.DefaultCellStyle.BackColor = Color.FromArgb(24, 29, 41);
-        _adapters.DefaultCellStyle.ForeColor = Color.White;
-        _adapters.DefaultCellStyle.SelectionBackColor = Color.FromArgb(45, 69, 91);
-        root.Controls.Add(_adapters, 0, 5);
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
-        actions.Controls.Add(_historyDay); actions.Controls.Add(_historyButton); actions.Controls.Add(_exportButton); actions.Controls.Add(_connectionsButton);
-        _connectionsButton.Click += (_, _) => new ConnectionsWindow().Show(this);
-        _historyButton.Click += (_, _) => ShowHistory();
-        _exportButton.Click += (_, _) => ExportHistory();
-        root.Controls.Add(actions, 0, 6);
-        var footer = new StatusStrip { BackColor = Color.FromArgb(24, 29, 41), ForeColor = Color.Silver };
-        var message = new ToolStripStatusLabel("حجم مصرف در سطح کارت شبکه است؛ جدول TCP فقط پردازش و مقصد را نشان می‌دهد، نه حجم مصرف هر برنامه.");
-        footer.Items.Add(message);
-        var open = new ToolStripStatusLabel("بازکردن پوشهٔ تاریخچه") { IsLink = true, LinkColor = Color.LightSkyBlue };
-        open.Click += (_, _) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = _history.Folder, UseShellExecute = true });
-        footer.Items.Add(open); Controls.Add(footer);
-        _timer.Tick += (_, _) => Tick();
-        Shown += (_, _) => { Tick(); _timer.Start(); };
+        LayoutDashboard();
+        _timer.Tick += async (_, _) => await SampleAsync();
+        Shown += async (_, _) => { try { var start=today; var totals=await Task.Run(() => _history.Read(start,start.AddDays(1).AddTicks(-1)).Aggregate((rx:0L,tx:0L),(a,b)=>(a.rx+b.TotalRxDelta,a.tx+b.TotalTxDelta))); _sessionRx=totals.rx; _sessionTx=totals.tx; } catch(Exception ex) { Text=ex.Message; } if(IsDisposed)return; await SampleAsync(); if (!IsDisposed) _timer.Start(); };
         FormClosed += (_, _) => {
-            _timer.Stop();
-            try { FlushPendingHistory(); }
-            catch (IOException) { /* best effort flush */ }
-            _timer.Dispose();
+            _timer.Stop(); _timer.Dispose();
+            tray.Visible=false; tray.Dispose();
+            try { FlushPendingHistory(); } catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
         };
     }
     private void FlushPendingHistory()
@@ -213,17 +166,28 @@ internal sealed class Dashboard : Form
         _pendingRx = 0;
         _pendingTx = 0; _peakRx = _peakTx = 0;
     }
-    private void Tick()
+    private bool busy;
+    private async Task SampleAsync()
     {
         try
         {
-            var s = _collector.Collect(); _sessionRx += s.TotalRxDelta; _sessionTx += s.TotalTxDelta;
+            if (busy) return;
+            busy = true;
+            Sample s;
+            try { s = await Task.Run(_collector.Collect); } finally { busy = false; }
+            if (IsDisposed || Disposing) return;
+            if (s.At.ToLocalTime().Date != today) { today = s.At.ToLocalTime().Date; _sessionRx = _sessionTx = 0; } _sessionRx += s.TotalRxDelta; _sessionTx += s.TotalTxDelta;
             _down.Text = Format(s.RxBytesPerSec) + "/s"; _up.Text = Format(s.TxBytesPerSec) + "/s";
             _total.Text = $"↓ {Format(_sessionRx)}    ↑ {Format(_sessionTx)}";
-            _graph.Add(s.RxBytesPerSec, s.TxBytesPerSec);
-            _adapters.Rows.Clear();
+            tray.Text = $"Raha  ↓ {_down.Text}   ↑ {_up.Text}";
+            if (DateTime.UtcNow >= next) { tray.ShowBalloonTip(5000,"مصرف امروز",_total.Text,ToolTipIcon.Info); next=DateTime.UtcNow.AddMinutes(options.Minutes); }
+            if (Visible && current == 0) {
+                _graph.Add(s.RxBytesPerSec, s.TxBytesPerSec);
+            if (_adapters.RowCount != s.AdapterDeltas.Count) _adapters.RowCount = s.AdapterDeltas.Count;
+            int row = 0;
             foreach (var a in s.AdapterDeltas)
-                _adapters.Rows.Add(a.Name, Format(a.RxBytes), Format(a.TxBytes));
+                _adapters.Rows[row++].SetValues(a.Name, Format(a.RxBytes), Format(a.TxBytes));
+            }
             // Batch disk writes to one sample per ~10s while retaining byte totals.
             // Never attribute the previous day's pending traffic to the next day.
             var localDay = s.At.ToLocalTime().Date;
@@ -241,30 +205,39 @@ internal sealed class Dashboard : Form
         }
         catch (Exception ex) { _down.Text = "خطا در خواندن شبکه"; Text = "Raha Net Monitor — " + ex.Message; }
     }
-    private List<Sample> SelectedDay() => _history.Read(_historyDay.Value.Date, _historyDay.Value.Date.AddDays(1).AddTicks(-1)).ToList();
-    private void ShowHistory()
+    private Task<List<Sample>> SelectedDay() {
+        FlushPendingHistory();
+        var end = _historyDay.Value.Date.AddDays(1);
+        var start = end.AddDays(-new[] { 1, 7, 30 }[span.SelectedIndex]);
+        return Task.Run(() => _history.Read(start,end.AddTicks(-1)).ToList());
+    }
+    private async void ShowHistory()
     {
         try
         {
-            var rows = SelectedDay();
+            var rows = await SelectedDay();
             long rx = rows.Sum(x => x.TotalRxDelta), tx = rows.Sum(x => x.TotalTxDelta);
             var peakRx = rows.Count == 0 ? 0 : rows.Max(x => x.RxBytesPerSec);
             var peakTx = rows.Count == 0 ? 0 : rows.Max(x => x.TxBytesPerSec);
-            MessageBox.Show(this, $"تعداد نمونه‌ها: {rows.Count}\nدریافت: {Format(rx)}\nارسال: {Format(tx)}\nبیشترین سرعت دریافت: {Format(peakRx)}/s\nبیشترین سرعت ارسال: {Format(peakTx)}/s\n\nاین آمار شامل ترافیک شبکهٔ محلی هم هست.", "گزارش " + _historyDay.Value.ToShortDateString());
+            report.Text = $"تعداد نمونه‌ها: {rows.Count}\nدریافت: {Format(rx)}\nارسال: {Format(tx)}\nبیشترین سرعت دریافت: {Format(peakRx)}/s\nبیشترین سرعت ارسال: {Format(peakTx)}/s\n\nاین آمار شامل ترافیک شبکهٔ محلی هم هست. ساعات فاقد نمونه در مجموع محاسبه نشده‌اند.";
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "خطا در خواندن تاریخچه"); }
     }
-    private void ExportHistory()
+    private async void ExportHistory()
     {
         try
         {
-            var rows = SelectedDay();
+            var rows = await SelectedDay();
+            if (IsDisposed) return;
             using var dialog = new SaveFileDialog { Filter = "CSV files|*.csv", FileName = $"raha-traffic-{_historyDay.Value:yyyy-MM-dd}.csv" };
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
-            using var sw = new StreamWriter(dialog.FileName, false, new UTF8Encoding(true));
+            var destination=dialog.FileName;
+            await Task.Run(() => {
+            using var sw = new StreamWriter(destination, false, new UTF8Encoding(true));
             sw.WriteLine("utc_timestamp,download_bytes_per_sec,upload_bytes_per_sec,download_delta_bytes,upload_delta_bytes,active_adapters");
             foreach (var row in rows)
                 sw.WriteLine($"{row.At:O},{row.RxBytesPerSec},{row.TxBytesPerSec},{row.TotalRxDelta},{row.TotalTxDelta},{row.ActiveAdapters}");
+            });
             MessageBox.Show(this, $"{rows.Count} ردیف صادر شد.", "خروجی CSV");
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "خطا در صدور فایل"); }
@@ -275,7 +248,7 @@ internal sealed class Dashboard : Form
         var caption = NewLabel(title, 11, Color.Silver); caption.Dock = DockStyle.Top; caption.Height = 34;
         value.Dock = DockStyle.Fill; panel.Controls.Add(value); panel.Controls.Add(caption); return panel;
     }
-    private static Label NewLabel(string s, float size, Color color) => new() { Text = s, Font = new Font("Segoe UI", size, FontStyle.Regular), ForeColor = color, TextAlign = ContentAlignment.MiddleRight, AutoSize = false, Dock = DockStyle.Fill };
+    private static Label NewLabel(string s, float size, Color color) => new() { Text = s, Font = Brand.Font(size), ForeColor = color, TextAlign = ContentAlignment.MiddleRight, AutoSize = false, Dock = DockStyle.Fill };
     private static string Format(long b)
     {
         double n = b; string[] units = ["B", "KB", "MB", "GB", "TB"]; int i = 0;

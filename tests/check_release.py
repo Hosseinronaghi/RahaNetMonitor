@@ -3,11 +3,11 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 read = lambda path: (root / path).read_text(encoding="utf-8")
 gradle = read("android/app/build.gradle.kts")
-assert 'versionName = "0.7.0"' in gradle
-assert 'versionCode = 10' in gradle
+assert 'versionName = "0.8.0"' in gradle
+assert 'versionCode = 11' in gradle
 main = read("android/app/src/main/java/ir/raha/netmonitor/MainActivity.kt")
 ui = read("android/app/src/main/java/ir/raha/netmonitor/NetUi.kt")
-assert "۰.۷.۰" in ui
+assert "۰.۸.۰" in ui
 assert "LazyColumn(" in ui
 assert "NavigationBar(" in ui
 assert "ModalBottomSheet(" in ui

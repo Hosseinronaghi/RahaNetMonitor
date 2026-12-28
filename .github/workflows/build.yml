@@ -32,9 +32,27 @@ jobs:
         run: dotnet restore windows/RahaNetMonitor/RahaNetMonitor.csproj
       - name: Publish Windows x64
         run: dotnet publish windows/RahaNetMonitor/RahaNetMonitor.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o windows-publish
+      - name: Launch dashboard and check the native message loop
+        shell: pwsh
+        run: |
+          $app = Start-Process -FilePath (Resolve-Path windows-publish/RahaNetMonitor.exe) -PassThru
+          try {
+            if (!$app.WaitForInputIdle(30000)) { throw "UI timeout" }
+            Start-Sleep -Seconds 4
+            $app.Refresh()
+            if ($app.HasExited -or !$app.Responding -or $app.MainWindowHandle -eq 0) { throw "No responsive window" }
+          } finally {
+            if (!$app.HasExited) { $null = $app.CloseMainWindow(); if (!$app.WaitForExit(8000)) { $app.Kill() } }
+          }
+      - name: Publish lightweight Windows build
+        run: dotnet publish windows/RahaNetMonitor/RahaNetMonitor.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o windows-lite
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-windows-x64-0.7.0
+          name: RahaNetMonitor-Lite-win-x64
+          path: windows-lite/*.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RahaNetMonitor-windows-x64-0.8.0
           path: windows-publish/
   android:
     needs: source-checks
@@ -65,5 +83,5 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-android-debug-0.7.0
+          name: RahaNetMonitor-android-debug-0.8.0
           path: android/app/build/outputs/apk/debug/*.apk
