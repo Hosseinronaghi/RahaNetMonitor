@@ -38,9 +38,8 @@ class DocumentTest {
         val file=File.createTempFile("test",".pdf",context.cacheDir)
         try {
             file.outputStream().use { Documents.pdf(context,listOf(day),it) }
-            PdfRenderer(ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY)).use {
-                assertEquals(2,it.pageCount)
-            }
+            val renderer=PdfRenderer(ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY))
+            try { assertEquals(2,renderer.pageCount) } finally { renderer.close() }
         } finally { file.delete() }
     }
 }

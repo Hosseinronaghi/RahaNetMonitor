@@ -59,7 +59,8 @@ internal object Documents {
         val ink = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = context.resources.getFont(R.font.vazirmatn_regular)
         }
-        PdfDocument().use { doc ->
+        val doc=PdfDocument()
+        try {
             var number = 0
             for (day in days) for (batch in day.apps.chunked(24)) {
                 val page = doc.startPage(PdfDocument.PageInfo.Builder(595,842,++number).create())
@@ -93,6 +94,6 @@ internal object Documents {
                 } finally { doc.finishPage(page) }
             }
             doc.writeTo(output)
-        }
+        } finally { doc.close() }
     }
 }
