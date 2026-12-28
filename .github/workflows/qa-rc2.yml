@@ -31,6 +31,23 @@ jobs:
       - run: |
           mv "$(find . -name '*.apk' -print -quit)" preview.apk
           sha256sum preview.apk
+      - name: Handle launcher-only ANR on emulator
+        run: |
+          cat > window.py <<'PY'
+          import subprocess as sp, time, re, xml.etree.ElementTree as ET
+          def adb(*cmd):
+              return sp.check_output(['adb','shell',*cmd])
+          for i in range(5):
+              adb('uiautomator','dump','/sdcard/view.xml')
+              view=ET.fromstring(adb('cat','/sdcard/view.xml'))
+              nodes=list(view.iter('node'))
+              if any(x.get('package')=='ir.raha.netmonitor.preview' for x in nodes): break
+              if any('Quickstep' in x.get('text','') and x.get('package')=='android' for x in nodes):
+                  close=next(x for x in nodes if x.get('text')=='Close app' and x.get('package')=='android')
+                  a,b,c,d=map(int,re.findall('[0-9]+', close.get('bounds')))
+                  adb('input','tap',str((a+c)//2),str((b+d)//2))
+              time.sleep(2)
+          PY
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -48,14 +65,14 @@ jobs:
             adb shell am start -W -n ir.raha.netmonitor.preview/ir.raha.netmonitor.MainActivity
             sleep 6
             adb shell pidof ir.raha.netmonitor.preview
+            python window.py
             adb exec-out screencap -p > home.png
-            adb shell uiautomator dump /sdcard/view.xml
             adb pull /sdcard/view.xml home.xml
             adb install -r preview.apk
             adb shell am start -W -n ir.raha.netmonitor.preview/ir.raha.netmonitor.MainActivity
             sleep 4
             adb shell pidof ir.raha.netmonitor.preview
-            adb shell uiautomator dump /sdcard/view.xml
+            python window.py
             adb pull /sdcard/view.xml reinstall.xml
       - run: |
           python - <<'PY'
