@@ -3,11 +3,11 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 read = lambda path: (root / path).read_text(encoding="utf-8")
 gradle = read("android/app/build.gradle.kts")
-assert 'versionName = "0.6.3-rc4"' in gradle
-assert 'versionCode = 9' in gradle
+assert 'versionName = "0.7.0"' in gradle
+assert 'versionCode = 10' in gradle
 main = read("android/app/src/main/java/ir/raha/netmonitor/MainActivity.kt")
 ui = read("android/app/src/main/java/ir/raha/netmonitor/NetUi.kt")
-assert "۰.۶.۳ RC4" in ui
+assert "۰.۷.۰" in ui
 assert "LazyColumn(" in ui
 assert "NavigationBar(" in ui
 assert "ModalBottomSheet(" in ui
@@ -19,8 +19,8 @@ history = read("android/app/src/main/java/ir/raha/netmonitor/History.kt")
 assert "db.beginTransaction()" in history
 assert "maxOf(capturedAt, latest + 1L)" in history
 assert "TrafficDelta.calculate" in history
-assert "fun exportCsv(writer: Writer)" in history
-assert "History(context: Context) : SQLiteOpenHelper(context, \"raha-traffic.db\", null, 2)" in history
+assert "fun exportCsv(writer: Writer, day: Long? = null)" in history
+assert "History(context: Context) : SQLiteOpenHelper(context, \"raha-traffic.db\", null, 3)" in history
 stats = read("android/app/src/main/java/ir/raha/netmonitor/Stats.kt")
 assert "val complete: Boolean" in stats
 assert "failedSources" in stats
@@ -35,4 +35,4 @@ assert "testDebugUnitTest" in workflow
 assert "lintDebug" in workflow
 assert "assembleDebug" in workflow
 assert "dotnet publish" in workflow
-print("PASS: RC3 source consistency (does not prove runtime correctness)")
+print("PASS: candidate source consistency (does not prove runtime correctness)")

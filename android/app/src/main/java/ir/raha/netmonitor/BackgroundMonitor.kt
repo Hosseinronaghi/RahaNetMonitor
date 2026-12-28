@@ -71,13 +71,14 @@ class SampleWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
             // Partial stats are displayable but MUST NOT overwrite complete baselines.
             if (!report.complete || report.apps.isEmpty()) return@withContext Result.success()
             History(applicationContext).use { history ->
+                history.reconcile(stats, report.capturedAt)
                 val capture = history.capture(report.apps, report.capturedAt)
                 if (!capture.saved) return@use
-                val highest = capture.changes?.maxByOrNull { it.value.rx + it.value.tx }
+                val changes = capture.changes.orEmpty()
                 val threshold = BackgroundMonitor.thresholdMiB(applicationContext).toLong() * 1024 * 1024
                 val canNotify = Build.VERSION.SDK_INT < 33 ||
                     applicationContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-                if (canNotify && highest != null && highest.value.rx + highest.value.tx >= threshold &&
+                for (highest in changes) if (canNotify && highest.value.rx + highest.value.tx >= threshold &&
                     AlertThrottle.shouldNotify(applicationContext, highest.key)) {
                     val name = report.apps.firstOrNull { it.uid == highest.key }?.name ?: "UID ${highest.key}"
                     BackgroundMonitor.alert(applicationContext, "هشدار مصرف اینترنت", "$name از برداشت قبلی بیش از ${BackgroundMonitor.thresholdMiB(applicationContext)} مگابایت مصرف کرده است.", highest.key)

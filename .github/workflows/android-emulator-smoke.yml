@@ -2,7 +2,7 @@ name: Android emulator UI smoke
 on:
   push:
     branches:
-      - fix/full-audit-0.6.2-rc3
+      - feature/security-0.7.0
   workflow_dispatch:
 permissions:
   contents: read
@@ -42,13 +42,13 @@ jobs:
           emulator-boot-timeout: 900
           script: |
             gradle --no-daemon -p android connectedDebugAndroidTest
-            adb shell am start -n ir.raha.netmonitor/.MainActivity
+            adb shell am start -n ir.raha.netmonitor.preview/ir.raha.netmonitor.MainActivity
             sleep 5
             adb exec-out screencap -p > raha-ui-overview.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: RahaNetMonitor-RC3-emulator-smoke-results
+          name: RahaNetMonitor-Preview-emulator-smoke-results
           path: |
             raha-ui-overview.png
             android/app/build/reports/androidTests/

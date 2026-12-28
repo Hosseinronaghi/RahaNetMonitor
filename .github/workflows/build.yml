@@ -31,10 +31,10 @@ jobs:
       - name: Restore
         run: dotnet restore windows/RahaNetMonitor/RahaNetMonitor.csproj
       - name: Publish Windows x64
-        run: dotnet publish windows/RahaNetMonitor/RahaNetMonitor.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o windows-publish
+        run: dotnet publish windows/RahaNetMonitor/RahaNetMonitor.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o windows-publish
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-windows-x64-rc1
+          name: RahaNetMonitor-windows-x64-0.7.0
           path: windows-publish/
   android:
     needs: source-checks
@@ -65,5 +65,5 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-android-debug-0.6.3-rc4
+          name: RahaNetMonitor-android-debug-0.7.0
           path: android/app/build/outputs/apk/debug/*.apk

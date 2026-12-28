@@ -193,11 +193,11 @@ private fun UsageTrend(history: List<SavedSnapshot>) {
         } else {
             val max = (today.maxOf { maxOf(it.totalRx, it.totalTx) }).coerceAtLeast(1L).toFloat()
             Canvas(Modifier.fillMaxWidth().height(138.dp)) {
-                val space = size.width / (today.size - 1).coerceAtLeast(1)
+                val space = size.width / (today.last().ts - today.first().ts).coerceAtLeast(1L)
                 fun pathOf(values: List<Long>): Path {
                     val path = Path()
                     values.forEachIndexed { index, v ->
-                        val p = Offset(space * index, size.height * (1f - (v.toFloat() / max).coerceIn(0f, 1f)))
+                        val p = Offset(space * (today[index].ts - today.first().ts), size.height * (1f - (v.toFloat() / max).coerceIn(0f, 1f)))
                         if (index == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
                     }
                     return path
@@ -322,7 +322,7 @@ private fun AppsScreen(state: MonitorUiState, openApp: (AppTraffic) -> Unit, pad
     var order by remember { mutableStateOf("total") }
     val apps = remember(query, order, state.report) {
         val filtered = state.report?.apps.orEmpty().filter {
-            it.name.contains(query, true) || it.uid.toString().contains(query)
+            it.name.contains(query, true) || it.packageIds.any { id -> id.contains(query,true) } || it.uid.toString().contains(query)
         }
         when (order) {
             "rx" -> filtered.sortedByDescending { it.rx }
@@ -337,7 +337,7 @@ private fun AppsScreen(state: MonitorUiState, openApp: (AppTraffic) -> Unit, pad
         item { Intro("برنامه‌ها", "${apps.size} ردیف مصرف ثبت‌شده") }
         item {
             OutlinedTextField(value = query, onValueChange = { query = it },
-                label = { Text("جستجوی نام یا UID") },
+                label = { Text("نام، بسته یا UID") },
                 leadingIcon = { Icon(Icons.Outlined.Search, null) },
                 singleLine = true, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth())
         }
@@ -363,7 +363,7 @@ private fun AppsScreen(state: MonitorUiState, openApp: (AppTraffic) -> Unit, pad
 }
 
 @Composable
-private fun HistoryScreen(state: MonitorUiState, onExport: () -> Unit, pad: PaddingValues) {
+private fun HistoryScreen(state: MonitorUiState, onExport: (Long?) -> Unit, pad: PaddingValues) {
     var selectedDay by remember { mutableLongStateOf(0L) }
     val selected = state.dailyReports.firstOrNull { it.start == selectedDay }
         ?: state.dailyReports.firstOrNull()
@@ -380,10 +380,10 @@ private fun HistoryScreen(state: MonitorUiState, onExport: () -> Unit, pad: Padd
                         Text("نگهداری داده‌ها تا ۳۰ روز", style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    FilledTonalButton(onClick = onExport) {
+                    FilledTonalButton(onClick = { onExport(null) }) {
                         Icon(Icons.Outlined.FileDownload, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("CSV")
+                        Text("CSV خام")
                     }
                 }
             }
@@ -402,6 +402,8 @@ private fun HistoryScreen(state: MonitorUiState, onExport: () -> Unit, pad: Padd
         if (selected != null) {
             item {
                 SurfacePanel {
+                    TextButton(onClick = { onExport(selected.start) }) { Text("خروجی CSV این روز") }
+                    Text(if(selected.latestCapture == selected.end - 1) "بازخوانی کل روز" else "تا آخرین ثبت معتبر")
                     Text(selected.label, style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold)
                     Text("دریافت: ${humanBytes(selected.rx)}   |   ارسال: ${humanBytes(selected.tx)}",
@@ -425,7 +427,8 @@ private fun HistoryScreen(state: MonitorUiState, onExport: () -> Unit, pad: Padd
                     Text("UID ${entry.uid}   ↓ ${humanBytes(entry.rx)}    ↑ ${humanBytes(entry.tx)}",
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodySmall)
-                    Text("Wi-Fi ↓ ${humanBytes(entry.wifiRx)}    دادهٔ موبایل ↓ ${humanBytes(entry.mobileRx)}",
+                    Text("وای‌فای ↓ ${humanBytes(entry.wifiRx)}   ↑ ${entry.wifiTx?.let(::humanBytes) ?: "ثبت نشده"}")
+                    Text("موبایل ↓ ${humanBytes(entry.mobileRx)}    ↑ ${entry.mobileTx?.let(::humanBytes) ?: "ثبت نشده"}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall)
                 }
@@ -488,7 +491,7 @@ private fun AlertsScreen(state: MonitorUiState, pad: PaddingValues) {
                 }
                 Text("مصرف امروز: ${humanBytes(event.todayBytes)}",
                     style = MaterialTheme.typography.bodyMedium)
-                Text("میانگین روزهای قبلی: ${humanBytes(event.baselineBytes)}",
+                Text("میانهٔ روزهای کامل: ${humanBytes(event.baselineBytes)}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall)
             }
@@ -584,7 +587,7 @@ private fun SettingsScreen(
                 Text("اطلاعات ثبت‌شده در حافظهٔ محلی دستگاه می‌مانند. برنامه از VPN محلی استفاده نمی‌کند و ترافیک رمزنگاری‌شده یا مقصد هر اتصال را نمی‌خواند.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("نسخهٔ ۰.۶.۳ RC4 — آزمایشی، بدون تأیید اجرای واقعی روی گوشی",
+                Text("نسخهٔ ۰.۷.۰ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -598,7 +601,7 @@ fun RahaMonitorApp(
     state: MonitorUiState,
     onRefresh: () -> Unit,
     onOpenPermission: () -> Unit,
-    onExport: () -> Unit,
+    onExport: (Long?) -> Unit,
     onBackground: (Boolean) -> Unit,
     onThreshold: (Int) -> Unit,
     onTheme: (String) -> Unit,

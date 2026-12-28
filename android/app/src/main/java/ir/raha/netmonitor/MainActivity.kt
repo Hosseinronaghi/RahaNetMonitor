@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        var exportDay by mutableStateOf<Long?>(null)
         val filePicker = registerForActivityResult(
             ActivityResultContracts.CreateDocument("text/csv")
         ) { uri ->
@@ -36,7 +37,7 @@ class MainActivity : ComponentActivity() {
                     withContext(Dispatchers.IO) {
                         contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { writer ->
                             writer.write("\uFEFF")
-                            history.exportCsv(writer)
+                            history.exportCsv(writer, exportDay)
                         } ?: throw java.io.IOException("فایل انتخاب‌شده قابل نوشتن نیست.")
                     }
                     Toast.makeText(this@MainActivity, "گزارش ذخیره شد.", Toast.LENGTH_SHORT).show()
@@ -82,8 +83,9 @@ class MainActivity : ComponentActivity() {
                             val saved = if (report.complete) {
                                 history.capture(report.apps, report.capturedAt)
                             } else CaptureResult(null, false)
+                            history.reconcile(collector,report.capturedAt)
                             val days = history.reportDays().map { history.dailyReport(it) }
-                            val anomalies = history.unusualUsage()
+                            val anomalies = days.firstOrNull { it.start == DailyReports.dayStart(report.capturedAt) }?.let { DailyReports.anomalies(it, days) }.orEmpty()
                             Triple(report, saved, Triple(history.snapshotCount(), history.recent(), days to anomalies))
                         }
                         currentReport = value.first
@@ -160,7 +162,7 @@ class MainActivity : ComponentActivity() {
                         Toast.makeText(this, "بخش دسترسی به آمار در تنظیمات یافت نشد.", Toast.LENGTH_LONG).show()
                     }
                 },
-                onExport = { filePicker.launch("raha-net-history.csv") },
+                onExport = { day -> exportDay = day; filePicker.launch(if(day == null) "raha-snapshots.csv" else "raha-daily-$day.csv") },
                 onBackground = { enabled ->
                     if (enabled && !permission) {
                         Toast.makeText(this, "برای پایش پس‌زمینه مجوز آمار مصرف لازم است.", Toast.LENGTH_SHORT).show()

@@ -45,15 +45,17 @@ class Stats(private val context: Context) {
         ) == AppOpsManager.MODE_ALLOWED
     } catch (_: RuntimeException) { false }
 
-    fun today(): UsageReport {
+    fun today(): UsageReport = range(System.currentTimeMillis())
+    fun range(at: Long, fullDay: Boolean = false): UsageReport {
         if (!hasAccess()) throw SecurityException("دسترسی به آمار مصرف اینترنت فعال نشده است.")
         val start = Calendar.getInstance().apply {
+            timeInMillis = at
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
-        val end = System.currentTimeMillis()
+        val end = if (fullDay) DailyReports.nextDay(start) else at
         if (end <= start) throw IllegalStateException("ساعت دستگاه برای محاسبهٔ آمار معتبر نیست.")
 
         data class MutableUsage(var wifiRx: Long = 0, var wifiTx: Long = 0,
@@ -147,6 +149,6 @@ class Stats(private val context: Context) {
         }.filter { it.rx > 0 || it.tx > 0 }
          .sortedByDescending { it.rx + it.tx }
 
-        return UsageReport(apps, warnings, end, succeeded, 2 - succeeded)
+        return UsageReport(apps, warnings, if (fullDay) end - 1 else end, succeeded, 2 - succeeded)
     }
 }

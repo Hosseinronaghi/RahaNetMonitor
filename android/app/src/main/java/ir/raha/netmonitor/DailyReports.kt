@@ -8,7 +8,8 @@ import java.text.DateFormat
 data class DailyAppUsage(
     val uid: Int, val name: String, val rx: Long, val tx: Long,
     val wifiRx: Long, val mobileRx: Long, val capturedAt: Long,
-    val packageIds: String = "", val attribution: String = "UID_ONLY"
+    val packageIds: String = "", val attribution: String = "UID_ONLY",
+    val wifiTx: Long? = null, val mobileTx: Long? = null
 ) {
     val total: Long get() = rx + tx
 }
@@ -45,14 +46,15 @@ object DailyReports {
         val end = nextDay(start)
         val items = linkedMapOf<Int, DailyAppUsage>()
         db.rawQuery(
-            "SELECT ts,uid,label,rx,tx,wifi_rx,mobile_rx,package_ids,attribution FROM snapshots WHERE ts >= ? AND ts < ? ORDER BY ts DESC",
+            "SELECT ts,uid,label,rx,tx,wifi_rx,mobile_rx,package_ids,attribution,wifi_tx,mobile_tx FROM snapshots WHERE id IN (SELECT MAX(id) FROM snapshots WHERE ts >= ? AND ts < ? GROUP BY uid) ORDER BY ts DESC",
             arrayOf(start.toString(), end.toString())
         ).use { c ->
             while (c.moveToNext()) {
                 val uid = c.getInt(1)
                 if (!items.containsKey(uid)) items[uid] = DailyAppUsage(
                     uid, c.getString(2), c.getLong(3), c.getLong(4),
-                    c.getLong(5), c.getLong(6), c.getLong(0), c.getString(7), c.getString(8)
+                    c.getLong(5), c.getLong(6), c.getLong(0), c.getString(7), c.getString(8),
+                    if(c.isNull(9)) null else c.getLong(9), if(c.isNull(10)) null else c.getLong(10)
                 )
             }
         }
@@ -76,14 +78,15 @@ object DailyReports {
      */
     fun anomalies(today: DailyReport, previous: List<DailyReport>): List<UsageAnomaly> {
         if (previous.size < 3) return emptyList()
-        val historic = previous.take(7)
+        val historic = previous.filter { it.end <= today.start }.take(7)
         val output = mutableListOf<UsageAnomaly>()
         for (a in today.apps) {
             val samples = historic.mapNotNull { day ->
-                day.apps.firstOrNull { it.uid == a.uid }?.total
+                day.apps.firstOrNull { it.uid == a.uid && it.capturedAt == day.end-1 &&
+                    a.packageIds.isNotBlank() && it.packageIds == a.packageIds }?.total
             }
             if (samples.size < 3) continue
-            val baseline = samples.average().toLong()
+            val baseline = samples.sorted()[samples.size / 2]
             val floor = 100L * 1024 * 1024
             val threshold = maxOf(floor, (baseline.toDouble() * 2.5).toLong())
             if (a.total >= threshold && baseline > 0L) {

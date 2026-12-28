@@ -134,7 +134,7 @@ internal sealed class Dashboard : Form
         AllowUserToAddRows = false, RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect };
     private long _sessionRx, _sessionTx;
     private DateTimeOffset _lastHistoryWrite = DateTimeOffset.MinValue;
-    private long _pendingRx, _pendingTx;
+    private long _pendingRx, _pendingTx, _peakRx, _peakTx;
     private DateTime _pendingLocalDay = DateTime.MinValue;
     private readonly DateTimePicker _historyDay = new() { Format = DateTimePickerFormat.Short, Width = 120 };
     private readonly Button _historyButton = new() { Text = "نمایش گزارش روز", AutoSize = true };
@@ -142,7 +142,7 @@ internal sealed class Dashboard : Form
     private readonly Button _connectionsButton = new() { Text = "اتصال‌های TCP برنامه‌ها", AutoSize = true };
     public Dashboard()
     {
-        Text = "Raha Net Monitor — نسخهٔ نامزد انتشار ۰.۶.۰";
+        Text = "Raha Net Monitor — نسخهٔ نامزد انتشار ۰.۷.۰";
         Icon = RahaBrandIcon.Create();
         MinimumSize = new Size(760, 640); Size = new Size(1010, 780);
         StartPosition = FormStartPosition.CenterScreen; BackColor = Color.FromArgb(17, 21, 30);
@@ -209,9 +209,9 @@ internal sealed class Dashboard : Form
             var endOfDay = _pendingLocalDay.AddDays(1).AddTicks(-1);
             now = new DateTimeOffset(endOfDay, TimeZoneInfo.Local.GetUtcOffset(endOfDay));
         }
-        _history.Append(new Sample(now, 0, 0, _pendingRx, _pendingTx, 0, new()));
+        _history.Append(new Sample(now, _peakRx, _peakTx, _pendingRx, _pendingTx, 0, new()));
         _pendingRx = 0;
-        _pendingTx = 0;
+        _pendingTx = 0; _peakRx = _peakTx = 0;
     }
     private void Tick()
     {
@@ -230,12 +230,13 @@ internal sealed class Dashboard : Form
             if (_pendingLocalDay != DateTime.MinValue && localDay != _pendingLocalDay)
                 FlushPendingHistory();
             _pendingLocalDay = localDay;
+            _peakRx = Math.Max(_peakRx, s.RxBytesPerSec); _peakTx = Math.Max(_peakTx, s.TxBytesPerSec);
             _pendingRx += s.TotalRxDelta; _pendingTx += s.TotalTxDelta;
             if (s.At - _lastHistoryWrite >= TimeSpan.FromSeconds(10))
             {
-                var aggregate = s with { TotalRxDelta = _pendingRx, TotalTxDelta = _pendingTx };
+                var aggregate = s with { RxBytesPerSec = _peakRx, TxBytesPerSec = _peakTx, TotalRxDelta = _pendingRx, TotalTxDelta = _pendingTx };
                 if (_pendingRx != 0 || _pendingTx != 0) _history.Append(aggregate);
-                _pendingRx = 0; _pendingTx = 0; _lastHistoryWrite = s.At;
+                _pendingRx = 0; _pendingTx = 0; _peakRx = _peakTx = 0; _lastHistoryWrite = s.At;
             }
         }
         catch (Exception ex) { _down.Text = "خطا در خواندن شبکه"; Text = "Raha Net Monitor — " + ex.Message; }

@@ -13,13 +13,17 @@ data class SavedSnapshot(val ts: Long, val totalRx: Long, val totalTx: Long, val
 data class CaptureResult(val changes: Map<Int, TrafficChange>?, val saved: Boolean)
 
 /** Keep the original schema and package identity; no destructive migration. */
-class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", null, 2) {
+class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, uid INTEGER NOT NULL, label TEXT NOT NULL, rx INTEGER NOT NULL, tx INTEGER NOT NULL, wifi_rx INTEGER NOT NULL, mobile_rx INTEGER NOT NULL, package_ids TEXT NOT NULL DEFAULT '', source_type TEXT NOT NULL DEFAULT 'uid', attribution TEXT NOT NULL DEFAULT 'UID_ONLY')")
+        db.execSQL("CREATE TABLE snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, uid INTEGER NOT NULL, label TEXT NOT NULL, rx INTEGER NOT NULL, tx INTEGER NOT NULL, wifi_rx INTEGER NOT NULL, mobile_rx INTEGER NOT NULL, wifi_tx INTEGER, mobile_tx INTEGER, package_ids TEXT NOT NULL DEFAULT '', source_type TEXT NOT NULL DEFAULT 'uid', attribution TEXT NOT NULL DEFAULT 'UID_ONLY')")
         db.execSQL("CREATE INDEX idx_snapshots_ts_uid ON snapshots(ts,uid)")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // Non-destructive upgrade.
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE snapshots ADD COLUMN wifi_tx INTEGER")
+            db.execSQL("ALTER TABLE snapshots ADD COLUMN mobile_tx INTEGER")
+        }
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE snapshots ADD COLUMN package_ids TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE snapshots ADD COLUMN source_type TEXT NOT NULL DEFAULT 'uid'")
@@ -74,6 +78,7 @@ class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", n
                 db.insertOrThrow("snapshots", null, ContentValues().apply {
                     put("ts", stamp); put("uid", a.uid); put("label", a.name)
                     put("rx", a.rx); put("tx", a.tx)
+                    put("wifi_tx", a.wifiTx); put("mobile_tx", a.mobileTx)
                     put("wifi_rx", a.wifiRx); put("mobile_rx", a.mobileRx)
                     put("package_ids", a.packageIds.joinToString(","))
                     put("source_type", a.sourceType); put("attribution", a.attribution)
@@ -87,6 +92,26 @@ class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", n
         } finally {
             db.endTransaction()
         }
+    }
+
+    // Re-query yesterday once, even when 24-hour work ran early. Keep partial samples on error.
+    fun reconcile(stats: Stats, now: Long) {
+        val end = DailyReports.dayStart(now)
+        val db = writableDatabase
+        if (db.rawQuery("SELECT 1 FROM snapshots WHERE ts=? LIMIT 1", arrayOf((end-1).toString())).use { it.moveToFirst() }) return
+        val full = try { stats.range(end-1, true) } catch (_: Exception) { return }
+        if (!full.complete || full.apps.isEmpty()) return
+        db.beginTransaction()
+        try {
+            if (db.rawQuery("SELECT 1 FROM snapshots WHERE ts=? LIMIT 1", arrayOf((end-1).toString())).use { it.moveToFirst() }) return
+            for (a in full.apps) db.insertOrThrow("snapshots",null,ContentValues().apply {
+                put("ts",end-1); put("uid",a.uid); put("label",a.name)
+                put("rx",a.rx); put("tx",a.tx); put("wifi_rx",a.wifiRx); put("wifi_tx",a.wifiTx)
+                put("mobile_rx",a.mobileRx); put("mobile_tx",a.mobileTx)
+                put("package_ids",a.packageIds.joinToString(",")); put("attribution",a.attribution); put("source_type",a.sourceType)
+            })
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
     }
 
     /** All reports are based on last cumulative UID row for each local day. */
@@ -123,10 +148,12 @@ class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", n
     }
 
     /** Stream large CSV reports; sanitize Excel formulas in labels. */
-    fun exportCsv(writer: Writer) {
-        writer.write("timestamp_utc,uid,app,download_bytes,upload_bytes,wifi_download_bytes,mobile_download_bytes,package_ids,attribution\n")
+    fun exportCsv(writer: Writer, day: Long? = null) {
+        writer.write("timestamp_utc,uid,app,download_bytes,upload_bytes,wifi_download_bytes,mobile_download_bytes,package_ids,attribution,wifi_upload_bytes,mobile_upload_bytes\n")
+        val where = if (day == null) "" else " WHERE id IN (SELECT MAX(id) FROM snapshots WHERE ts>=? AND ts<? GROUP BY uid)"
         readableDatabase.rawQuery(
-            "SELECT ts,uid,label,rx,tx,wifi_rx,mobile_rx,package_ids,attribution FROM snapshots ORDER BY ts DESC LIMIT 25000", null
+            "SELECT ts,uid,label,rx,tx,wifi_rx,mobile_rx,package_ids,attribution,wifi_tx,mobile_tx FROM snapshots" + where + " ORDER BY ts DESC",
+            day?.let { arrayOf(it.toString(), DailyReports.nextDay(it).toString()) }
         ).use { c ->
             while (c.moveToNext()) {
                 val raw = c.getString(2).replace("\r", " ").replace("\n", " ")
@@ -136,7 +163,7 @@ class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", n
                 val quoted = "\"" + safe.replace("\"", "\"\"") + "\""
                 val packages = "\"" + c.getString(7).replace("\"", "\"\"") + "\""
                 val level = c.getString(8)
-                writer.write("${Instant.ofEpochMilli(c.getLong(0))},${c.getInt(1)},$quoted,${c.getLong(3)},${c.getLong(4)},${c.getLong(5)},${c.getLong(6)},$packages,$level\n")
+                writer.write("${Instant.ofEpochMilli(c.getLong(0))},${c.getInt(1)},$quoted,${c.getLong(3)},${c.getLong(4)},${c.getLong(5)},${c.getLong(6)},$packages,$level,${c.getString(9).orEmpty()},${c.getString(10).orEmpty()}\n")
             }
         }
     }
