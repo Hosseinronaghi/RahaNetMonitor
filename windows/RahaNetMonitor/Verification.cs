@@ -1,0 +1,13 @@
+namespace RahaNetMonitor;
+internal static class Verification {
+    public static void Run() {
+        static void Require(bool ok){if(!ok)throw new InvalidOperationException("Regression");}
+        Require(SecurityMonitor.Interpret("Threats","[{\"ThreatName\":\"example\",\"IsActive\":false}]").Single().Severity=="سابقه");
+        Require(SecurityMonitor.Interpret("Threats","[{\"IsActive\":true}]").Single().Severity=="تهدید فعال");
+        Require(SecurityMonitor.Interpret("Firewall","[{\"Enabled\":0}]").Single().Severity=="بررسی");
+        Require(SecurityMonitor.Interpret("Firewall","[{}]").Single().Severity=="محدودیت");
+        Require(ProcessTraffic.NetworkScope(System.Net.IPAddress.Parse("192.168.5.1"))=="LAN / special");
+        Require(ProcessTraffic.NetworkScope(System.Net.IPAddress.Parse("::1"))=="Loopback");
+        Require(ProcessTraffic.NetworkScope(System.Net.IPAddress.Parse("fd00::1"))=="LAN / special");
+    }
+}

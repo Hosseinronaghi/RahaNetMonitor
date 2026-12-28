@@ -17,6 +17,8 @@ class NavigationSmokeTest {
         compose.onNodeWithTag("screen_overview").assertExists()
         compose.onNodeWithTag("tab_apps").performClick()
         compose.onNodeWithTag("screen_apps").assertExists()
+        compose.onNodeWithTag("tab_alerts").performClick()
+        compose.onNodeWithTag("screen_alerts").assertExists()
         compose.onNodeWithTag("tab_history").performClick()
         compose.onNodeWithTag("screen_history").assertExists()
         compose.onNodeWithTag("tab_settings").performClick()

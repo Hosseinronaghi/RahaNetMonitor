@@ -512,7 +512,9 @@ private fun AlertsScreen(state: MonitorUiState, pad: PaddingValues) {
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { Intro("مصرف غیرعادی", "افزایش‌های قابل توجه نسبت به روزهای قبل") }
+        item { Intro("مرکز امنیت", "وضعیت محافظت و تغییر الگوی مصرف") }
+        item { DeviceProtection() }
+        item { SectionCaption("تغییر الگوی مصرف") }
         item { Notice("این هشدار آماری است، نه تشخیص بدافزار. برای تشخیص افزایش غیرمعمول باید حداقل سه روز دادهٔ قبلی برای همان UID وجود داشته باشد. مقدار روز جاری ممکن است هنوز کامل نشده باشد.") }
         if (state.anomalies.isEmpty()) {
             item {
@@ -629,7 +631,7 @@ private fun SettingsScreen(
                 Text("اطلاعات ثبت‌شده در حافظهٔ محلی دستگاه می‌مانند. برنامه از VPN محلی استفاده نمی‌کند و ترافیک رمزنگاری‌شده یا مقصد هر اتصال را نمی‌خواند.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("نسخهٔ ۰.۹.۰ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی",
+                Text("نسخهٔ ۰.۱۰.۰ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -732,6 +734,7 @@ fun RahaMonitorApp(
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Intro(item.name, "منبع ثبت مصرف: ${item.uid}")
+                    PackageSecurity(item)
                     SurfacePanel {
                         SectionCaption("منبع ثبت‌شده")
                         Text("شناسهٔ سیستم: UID ${item.uid}", style = MaterialTheme.typography.bodyMedium)

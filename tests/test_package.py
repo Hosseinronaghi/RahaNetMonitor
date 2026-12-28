@@ -10,8 +10,8 @@ class SourceIntegrity(unittest.TestCase):
     def test_android_identity_and_upgrade(self):
         b = file("android/app/build.gradle.kts")
         self.assertIn('applicationId = "ir.raha.netmonitor"', b)
-        self.assertIn('versionCode = 12', b)
-        self.assertIn('versionName = "0.9.0"', b)
+        self.assertIn('versionCode = 13', b)
+        self.assertIn('versionName = "0.10.0"', b)
 
     def test_manifest_minimal_permissions(self):
         doc = ET.parse(ROOT / "android/app/src/main/AndroidManifest.xml")

@@ -116,6 +116,7 @@ internal sealed partial class Dashboard {
         _connectionsButton.Click+=(_,_)=>new ConnectionsWindow().Show(this);
         con.Controls.Add(NewLabel("ارتباط‌های TCP / IPv4 همراه پردازش و مقصد\nاین فهرست تعداد بایت هر اتصال را نشان نمی‌دهد.",12,Ink));
         con.Controls.Add(Actions(_connectionsButton));AddPage("اتصال‌ها",con);
+        AddSecurityPage();
         span.DropDownStyle=ComboBoxStyle.DropDownList;span.Items.AddRange(new[]{"یک روز","۷ روز","۳۰ روز"});span.SelectedIndex=0;
         _historyButton.Text="نمایش گزارش"; _historyButton.Click+=(_,_)=>ShowHistory(); _exportButton.Click+=(_,_)=>ExportHistory();
         var reports=new Panel();reports.Controls.Add(report);

@@ -14,6 +14,7 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        if(Environment.GetCommandLineArgs().Contains("--verify")){ Verification.Run(); return; }
         ApplicationConfiguration.Initialize();
         Application.Run(new Dashboard());
     }
