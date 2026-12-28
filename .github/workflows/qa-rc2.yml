@@ -1,0 +1,76 @@
+name: Verify packaged RC2 on Android 15
+on:
+  push:
+    branches: [qa/verify-rc2]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  artifact:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Wait for the matching package from the release branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          run="repos/$GITHUB_REPOSITORY/actions/runs/52314177194"
+          test "$(gh api "$run" --jq .head_sha)" = 'b402c4e4a3ac823d1217832fe4240e15cff53de6'
+          for i in {1..60}; do
+            result="$(gh api "$run" --jq .status)"
+            if [[ "$result" == completed ]]; then break; fi
+            sleep 12
+          done
+          test "$(gh api "$run" --jq .conclusion)" = success
+      - uses: actions/download-artifact@v4
+        with:
+          name: RahaNetMonitor-android-Preview-1.0.0-rc2
+          run-id: 52314177194
+          github-token: ${{ github.token }}
+      - run: |
+          mv "$(find . -name '*.apk' -print -quit)" preview.apk
+          sha256sum preview.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          script: |
+            adb install preview.apk
+            adb shell am start -W -n ir.raha.netmonitor.preview/ir.raha.netmonitor.MainActivity
+            sleep 6
+            adb shell pidof ir.raha.netmonitor.preview
+            adb exec-out screencap -p > home.png
+            adb shell uiautomator dump /sdcard/view.xml
+            adb pull /sdcard/view.xml home.xml
+            adb install -r preview.apk
+            adb shell am start -W -n ir.raha.netmonitor.preview/ir.raha.netmonitor.MainActivity
+            sleep 4
+            adb shell pidof ir.raha.netmonitor.preview
+            adb shell uiautomator dump /sdcard/view.xml
+            adb pull /sdcard/view.xml reinstall.xml
+      - run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          for f in ["home.xml","reinstall.xml"]:
+              root=ET.parse(f)
+              labels=[node.get("text") for node in root.iter("node") if node.get("package")=="ir.raha.netmonitor.preview"]
+              assert "خانه" in labels and "تنظیمات" in labels and "امنیت" in labels,labels
+              print(f,"navigation present")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RC2-emulator-proof
+          path: |
+            home.png
+            home.xml
+            reinstall.xml
