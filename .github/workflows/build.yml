@@ -46,6 +46,13 @@ jobs:
           } finally {
             if (!$app.HasExited) { $null = $app.CloseMainWindow(); if (!$app.WaitForExit(8000)) { $app.Kill() } }
           }
+      - name: Test ETW TCP and UDP loopback accounting
+        shell: pwsh
+        run: |
+          $probe = Start-Process -FilePath (Resolve-Path windows-publish/RahaNetMonitor.exe) -ArgumentList "--etw-test" -PassThru
+          if (!$probe.WaitForExit(45000)) { $probe.Kill(); throw "Timeout" }
+          if ($probe.ExitCode -ne 0) { throw "Local ETW probe failed" }
+          Get-Content observed.txt
       - name: Publish lightweight Windows build
         run: dotnet publish windows/RahaNetMonitor/RahaNetMonitor.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o windows-lite
       - uses: actions/upload-artifact@v4
@@ -54,7 +61,7 @@ jobs:
           path: windows-lite/*.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-windows-x64-0.11.0
+          name: RahaNetMonitor-windows-x64-1.0.0-rc1
           path: windows-publish/
   android:
     needs: source-checks
@@ -89,7 +96,7 @@ jobs:
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-android-Preview-0.11.0
+          name: RahaNetMonitor-android-Preview-1.0.0-rc1
           path: android/app/build/outputs/apk/preview/*.apk
       - uses: actions/upload-artifact@v4
         if: always()

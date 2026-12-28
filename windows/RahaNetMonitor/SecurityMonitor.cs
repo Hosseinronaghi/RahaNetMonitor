@@ -86,6 +86,11 @@ internal sealed partial class Dashboard {
             var button=(Button)sender!;button.Enabled=false;status.Text="در حال خواندن اطلاعات امنیتی…";table.Rows.Clear();
             try{
                 var findings=await SecurityMonitor.ReadAsync(cancel.Token);
+                try {
+                    var root=_history.Folder; var source=traffic??=new ProcessTraffic(root);
+                    var other=await Task.Run(()=>{var today=DateTime.Today;var extra=Signals.Changes(Enumerable.Range(0,8).Select(i=>source.Read(today.AddDays(-i))).ToArray());extra.Add(Signals.Dns(root));return extra;});
+                    findings.AddRange(other);
+                } catch(Exception e){findings.Add(new("محدودیت","داده‌های محلی",e.Message,"مجوز خواندن تاریخچه را بررسی کنید."));}
                 if(IsDisposed)return;
                 foreach(var f in findings)table.Rows.Add(f.Severity,f.Source,f.Evidence,f.Advice);
                 status.Text=$"آخرین بررسی {DateTime.Now:g}   •   نتیجه برای هر منبع مستقل است.";

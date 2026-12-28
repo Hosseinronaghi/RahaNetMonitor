@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
                             } else CaptureResult(null, false)
                             history.reconcile(collector,report.capturedAt)
                             val days = history.reportDays().map { history.dailyReport(it) }
-                            val anomalies = days.firstOrNull { it.start == DailyReports.dayStart(report.capturedAt) }?.let { DailyReports.anomalies(it, days) }.orEmpty()
+                            val anomalies = if(report.complete) days.firstOrNull { it.start == DailyReports.dayStart(report.capturedAt) }?.let { DailyReports.anomalies(it, days) }.orEmpty() else emptyList()
                             Triple(report, saved, Triple(history.snapshotCount(), history.recent(), days to anomalies))
                         }
                         currentReport = value.first

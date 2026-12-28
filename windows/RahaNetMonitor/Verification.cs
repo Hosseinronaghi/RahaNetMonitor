@@ -9,5 +9,8 @@ internal static class Verification {
         Require(ProcessTraffic.NetworkScope(System.Net.IPAddress.Parse("192.168.5.1"))=="LAN / special");
         Require(ProcessTraffic.NetworkScope(System.Net.IPAddress.Parse("::1"))=="Loopback");
         Require(ProcessTraffic.NetworkScope(System.Net.IPAddress.Parse("fd00::1"))=="LAN / special");
+        List<ProcessUsage> Day(long mb)=>[new("example",12,1,"TCP","Other IPv4",0,mb*1048576)];
+        Require(Signals.Changes([Day(150),Day(30),Day(40),Day(20)]).Single().Severity=="بررسی");
+        Require(Signals.Changes([Day(150),Day(20)]).Single().Severity=="اطلاع");
     }
 }

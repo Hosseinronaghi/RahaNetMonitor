@@ -23,7 +23,7 @@ data class DailyReport(
 }
 data class UsageAnomaly(
     val uid: Int, val app: String, val todayBytes: Long, val baselineBytes: Long,
-    val multiplier: Double
+    val multiplier: Double, val upload:Boolean=false
 )
 
 /**
@@ -83,18 +83,18 @@ object DailyReports {
         for (a in today.apps) {
             val samples = historic.mapNotNull { day ->
                 day.apps.firstOrNull { it.uid == a.uid && it.capturedAt == day.end-1 &&
-                    a.packageIds.isNotBlank() && it.packageIds == a.packageIds }?.total
+                    a.packageIds.isNotBlank() && it.packageIds == a.packageIds }
             }
             if (samples.size < 3) continue
-            val values = samples.sorted()
-            val middle = values.size / 2
-            val baseline = if (values.size % 2 == 0) values[middle-1] + (values[middle]-values[middle-1])/2 else values[middle]
-            val floor = 100L * 1024 * 1024
-            val threshold = maxOf(floor, (baseline.toDouble() * 2.5).toLong())
-            if (a.total >= threshold && baseline > 0L) {
-                output.add(UsageAnomaly(a.uid, a.name, a.total, baseline,
-                    a.total.toDouble() / baseline))
+            fun detect(values:List<Long>,current:Long,upload:Boolean) {
+                val ordered=values.sorted()
+                val m=ordered.size/2
+                val baseline=if(ordered.size%2==0)ordered[m-1]+(ordered[m]-ordered[m-1])/2 else ordered[m]
+                val threshold=maxOf(100L*1024*1024, (baseline*2.5).toLong())
+                if (baseline>0L && current>=threshold) output.add(UsageAnomaly(a.uid,a.name,current,baseline,current.toDouble()/baseline,upload))
             }
+            detect(samples.map { it.total },a.total,false)
+            detect(samples.map { it.tx },a.tx,true)
         }
         return output.sortedByDescending { it.multiplier }
     }

@@ -1,0 +1,48 @@
+name: Verified Android update
+on:
+  workflow_dispatch:
+    inputs:
+      installed:
+        type: choice
+        required: true
+        description: Installed release
+        options: [RC4, RC3, RC2, RC1]
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment: android-release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          gradle --no-daemon -p android testReleaseUnitTest lintRelease assembleRelease
+      - name: Match certificate and verify signed APK
+        shell: bash
+        env:
+          RAHA_BASE: ${{ inputs.installed }}
+          RAHA_KEYSTORE_B64: ${{ secrets.RAHA_KEYSTORE_B64 }}
+          RAHA_ALIAS: ${{ secrets.RAHA_ALIAS }}
+          RAHA_STORE_PASSWORD: ${{ secrets.RAHA_STORE_PASSWORD }}
+          RAHA_KEY_PASSWORD: ${{ secrets.RAHA_KEY_PASSWORD }}
+        run: |
+          set -eu
+          umask 077
+          export RAHA_STORE="$RUNNER_TEMP/raha.jks"
+          trap 'rm -f "$RAHA_STORE"' EXIT
+          printf '%s' "$RAHA_KEYSTORE_B64" | base64 --decode >"$RAHA_STORE"
+          unset RAHA_KEYSTORE_B64
+          bash scripts/sign-update.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Verified-Android-update
+          path: android/build/verified/*.apk
+          if-no-files-found: error

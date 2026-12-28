@@ -276,8 +276,8 @@ private fun AppUsageRow(app: AppTraffic, largest: Long, onClick: () -> Unit, sho
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(15.dp)) {
-                Text("↓ ${humanBytes(app.rx)}", color = aqua, style = MaterialTheme.typography.labelSmall)
-                Text("↑ ${humanBytes(app.tx)}", color = sky, style = MaterialTheme.typography.labelSmall)
+                Text("↓ ${humanBytes(app.rx)}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                Text("↑ ${humanBytes(app.tx)}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -360,11 +360,16 @@ private fun OverviewScreen(
 @Composable
 private fun AppsScreen(state: MonitorUiState, openApp: (AppTraffic) -> Unit, pad: PaddingValues) {
     var query by rememberSaveable { mutableStateOf("") }
+    var network by rememberSaveable { mutableIntStateOf(0) }
     var order by rememberSaveable { mutableStateOf("total") }
-    val apps = remember(query, order, state.report) {
+    val apps = remember(network,query, order, state.report) {
         val filtered = state.report?.apps.orEmpty().filter {
             it.name.contains(query, true) || it.packageIds.any { id -> id.contains(query,true) } || it.uid.toString().contains(query)
-        }
+        }.map { app -> when(network) {
+            1->app.copy(rx=app.wifiRx,tx=app.wifiTx)
+            2->app.copy(rx=app.mobileRx,tx=app.mobileTx)
+            else->app
+        } }.filter { it.rx + it.tx > 0 }
         when (order) {
             "rx" -> filtered.sortedByDescending { it.rx }
             "tx" -> filtered.sortedByDescending { it.tx }
@@ -383,7 +388,14 @@ private fun AppsScreen(state: MonitorUiState, openApp: (AppTraffic) -> Unit, pad
                 singleLine = true, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth())
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("کل شبکه‌ها","وای‌فای","موبایل").forEachIndexed { n,title ->
+                    FilterChip(selected=network==n,onClick={network=n},label={Text(title)})
+                }
+            }
+        }
+        item {
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("total" to "مجموع", "rx" to "دانلود", "tx" to "آپلود").forEach { (key, label) ->
                     FilterChip(selected = order == key, onClick = { order = key },
                         label = { Text(label) }, shape = RoundedCornerShape(12.dp))
@@ -397,7 +409,7 @@ private fun AppsScreen(state: MonitorUiState, openApp: (AppTraffic) -> Unit, pad
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        items(apps, key = { it.uid }) { app -> AppUsageRow(app, maximum, { openApp(app) }) }
+        items(apps, key = { it.uid }) { app -> AppUsageRow(app, maximum, { openApp(state.report?.apps?.firstOrNull { it.uid==app.uid } ?: app) }) }
         item { Text("یک UID ممکن است متعلق به چند برنامه یا سرویس باشد.",
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
@@ -506,7 +518,10 @@ private fun HistoryScreen(state: MonitorUiState, onExport: (Long?) -> Unit, pad:
 }
 
 @Composable
-private fun AlertsScreen(state: MonitorUiState, pad: PaddingValues) {
+private fun AlertsScreen(state: MonitorUiState, pad: PaddingValues, details:(AppTraffic)->Unit) {
+    val context=LocalContext.current
+    val review=remember { context.getSharedPreferences("security_review",android.content.Context.MODE_PRIVATE) }
+    val stamp=DailyReports.dayStart(state.report?.capturedAt?:System.currentTimeMillis())
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(pad).testTag("screen_alerts"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
@@ -519,12 +534,17 @@ private fun AlertsScreen(state: MonitorUiState, pad: PaddingValues) {
         if (state.anomalies.isEmpty()) {
             item {
                 SurfacePanel {
-                    Text("در داده‌های ثبت‌شده، افزایش غیرعادی قابل اتکا پیدا نشد؛ یا هنوز سابقهٔ کافی وجود ندارد.",
+                    val complete=state.dailyReports.count{it.start<stamp && it.latestCapture==it.end-1}
+                    Text(when {
+                        state.report?.complete!=true -> "آمار کامل امروز در دسترس نیست."
+                        complete<3 -> "در حال یادگیری • $complete از ۳ روز کامل لازم ثبت شده است."
+                        else -> "در منابع دارای سابقهٔ معتبر جهشی یافت نشد."
+                    },
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        items(state.anomalies, key = { it.uid }) { event ->
+        items(state.anomalies, key = { "${it.uid}_${it.upload}" }) { event ->
             SurfacePanel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.WarningAmber, null,
@@ -533,11 +553,18 @@ private fun AlertsScreen(state: MonitorUiState, pad: PaddingValues) {
                     Text(event.app, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
                     TinyBadge("${DecimalFormat("0.0").format(event.multiplier)}×", urgent = true)
                 }
-                Text("مصرف امروز: ${humanBytes(event.todayBytes)}",
+                val app=state.report?.apps?.firstOrNull { it.uid==event.uid }
+                Text(if(event.upload)"افزایش ارسال" else "افزایش کل مصرف",fontWeight=FontWeight.Bold)
+                Text("مقدار امروز: ${humanBytes(event.todayBytes)}",
                     style = MaterialTheme.typography.bodyMedium)
-                Text("میانهٔ روزهای کامل: ${humanBytes(event.baselineBytes)}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall)
+                Text("میانهٔ روزهای کامل: ${humanBytes(event.baselineBytes)}",style=MaterialTheme.typography.bodySmall)
+                Text(if(event.upload)"زمان همگام‌سازی و ارسال فایل را بررسی کنید." else "به‌روزرسانی و دریافت فایل‌های بزرگ را بررسی کنید.")
+                val id="review_${event.uid}_${event.upload}"
+                var reviewed by remember(stamp,id){mutableStateOf(review.getLong(id,0L)==stamp)}
+                if(app!=null) TextButton(onClick={details(app)}) { Text("مصرف و مجوزهای برنامه") }
+                TextButton(onClick={reviewed=!reviewed;review.edit().putLong(id,if(reviewed)stamp else 0L).apply()}) {
+                    Text(if(reviewed)"بررسی شد ✓  •  بازگرداندن" else "علامت‌گذاری به‌عنوان بررسی‌شده")
+                }
             }
         }
     }
@@ -637,7 +664,7 @@ private fun SettingsScreen(
                 Text("اطلاعات ثبت‌شده در حافظهٔ محلی دستگاه می‌مانند. برنامه از VPN محلی استفاده نمی‌کند و ترافیک رمزنگاری‌شده یا مقصد هر اتصال را نمی‌خواند.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("نسخهٔ ۰.۱۱.۰ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی",
+                Text("نسخهٔ ۱.۰.۰-rc۱ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -731,7 +758,7 @@ fun RahaMonitorApp(
                         { selection = it }, padding) { section = Section.Alerts }
                     Section.Apps -> AppsScreen(state, { selection = it }, padding)
                     Section.History -> HistoryScreen(state, onExport, padding)
-                    Section.Alerts -> AlertsScreen(state, padding)
+                    Section.Alerts -> AlertsScreen(state, padding) { selection=it }
                     Section.Settings -> SettingsScreen(onBackup,onRestore,state, onOpenPermission, onBackground,
                         onThreshold, onTheme, onInterval, padding)
                 }

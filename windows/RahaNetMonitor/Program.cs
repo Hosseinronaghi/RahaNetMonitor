@@ -15,6 +15,8 @@ internal static class Program
     private static void Main()
     {
         if(Environment.GetCommandLineArgs().Contains("--verify")){ Verification.Run(); return; }
+        var args=Environment.GetCommandLineArgs();
+        if(args.Length==2 && args[1]=="--etw-test"){ EtwTest.Run("observed.txt"); return; }
         ApplicationConfiguration.Initialize();
         Application.Run(new Dashboard());
     }
