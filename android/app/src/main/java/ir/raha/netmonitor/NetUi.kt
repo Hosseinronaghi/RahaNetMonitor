@@ -678,7 +678,7 @@ private fun SettingsScreen(
                 Text(tr("اطلاعات ثبت‌شده در حافظهٔ محلی دستگاه می‌مانند. برنامه از VPN محلی استفاده نمی‌کند و ترافیک رمزنگاری‌شده یا مقصد هر اتصال را نمی‌خواند.", "Data stays on this device. No local VPN, traffic decryption or destination collection."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(tr("نسخهٔ ۱.۰.۰-rc۳ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی", "1.0.0-rc2 • Test build, physical device tests pending"),
+                Text(tr("نسخهٔ ۱.۰.۰-rc۴ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی", "1.0.0-rc2 • Test build, physical device tests pending"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
