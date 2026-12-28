@@ -34,7 +34,7 @@ import java.util.Calendar
     }
 }
 
-@Composable internal fun ReportRange(days:List<DailyReport>,end:DailyReport?) {
+@Composable internal fun ReportRange(days:List<DailyReport>,end:DailyReport?,onDocument:(Long,Int,Boolean)->Unit) {
     if(end==null)return
     var length by rememberSaveable { mutableIntStateOf(7) }
     val reports=remember(days,end.start,length){
@@ -49,6 +49,11 @@ import java.util.Calendar
         Text(tr("دریافت ", "Received ")+humanBytes(reports.sumOf{it.rx})+tr("   •   ارسال ", "   •   Sent ")+humanBytes(reports.sumOf{it.tx}))
         Text(tr("روزهای دارای داده ${reports.size} از $length • روزهای کامل ${reports.count{it.latestCapture==it.end-1}}", "Coverage ${reports.size} of $length days • full ${reports.count{it.latestCapture==it.end-1}}"),
             style=MaterialTheme.typography.bodySmall)
+        Text(tr("فایل شامل نام برنامه‌ها و روزهای دارای داده است.","Includes app names and recorded days only."),style=MaterialTheme.typography.bodySmall)
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            TextButton(onClick={onDocument(end.start,length,false)}) { Text(tr("اکسل بازه","Period Excel")) }
+            TextButton(onClick={onDocument(end.start,length,true)}) { Text(tr("PDF بازه","Period PDF")) }
+        }
         val top=remember(reports){ reports.flatMap{it.apps}.groupBy{it.uid to it.packageIds}.values
             .map{it.first().name to it.sumOf{a->a.total}}.sortedByDescending{it.second}.take(5) }
         for((name,total) in top)Text("$name   •   "+humanBytes(total),style=MaterialTheme.typography.bodyMedium)

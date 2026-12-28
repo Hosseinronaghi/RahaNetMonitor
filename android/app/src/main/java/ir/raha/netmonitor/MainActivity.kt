@@ -29,8 +29,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         var exportDay:Long? = null
-        savedStateRegistry.registerSavedStateProvider("raha_export") { Bundle().apply { exportDay?.let { putLong("day",it) } } }
-        savedStateRegistry.consumeRestoredStateForKey("raha_export")?.let { if(it.containsKey("day"))exportDay=it.getLong("day") }
+        var exportLength=1
+        savedStateRegistry.registerSavedStateProvider("raha_export") { Bundle().apply { putInt("length",exportLength); exportDay?.let { putLong("day",it) } } }
+        savedStateRegistry.consumeRestoredStateForKey("raha_export")?.let { exportLength=it.getInt("length",1); if(it.containsKey("day"))exportDay=it.getLong("day") }
         var pendingRestore by mutableStateOf<android.net.Uri?>(null)
         val backup=registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->
             if(uri!=null)lifecycleScope.launch {
@@ -60,6 +61,32 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        fun document(mime: String, pdf:Boolean) =
+            registerForActivityResult(ActivityResultContracts.CreateDocument(mime)) { uri ->
+                val day=exportDay
+                val length=exportLength
+                if(uri!=null && day!=null) lifecycleScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val start=java.util.Calendar.getInstance().apply {
+                                timeInMillis=day
+                                add(java.util.Calendar.DATE,1-length)
+                            }.timeInMillis
+                            val reports=history.reportDays().filter { it in start..day }.sorted()
+                                .map { history.dailyReport(it) }.filter { it.apps.isNotEmpty() }
+                            require(reports.isNotEmpty()) { tr("گزارش در دسترس نیست","Report unavailable") }
+                            requireNotNull(contentResolver.openOutputStream(uri)).use { out ->
+                                if(pdf) Documents.pdf(applicationContext,reports,out)
+                                else Documents.workbook(applicationContext,reports,out)
+                            }
+                        }
+                        Toast.makeText(this@MainActivity,tr("گزارش ذخیره شد","Report saved"),Toast.LENGTH_SHORT).show()
+                    } catch(e:kotlinx.coroutines.CancellationException){throw e}
+                    catch(e:Exception){Toast.makeText(this@MainActivity,tr("خروجی ناموفق","Export failed")+" • "+e.localizedMessage,Toast.LENGTH_LONG).show()}
+                }
+            }
+        val pdfPicker=document("application/pdf",true)
+        val excelPicker=document("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",false)
         val notificationPermission = registerForActivityResult(
             ActivityResultContracts.RequestPermission()
         ) { /* Denial must not disable traffic sampling. */ }
@@ -199,6 +226,13 @@ class MainActivity : ComponentActivity() {
                     } catch (_: ActivityNotFoundException) {
                         Toast.makeText(this, tr("بخش دسترسی به آمار در تنظیمات یافت نشد.", "Usage access settings are unavailable."), Toast.LENGTH_LONG).show()
                     }
+                },
+                onDocument = { day,length,pdf ->
+                    exportDay=day
+                    exportLength=length
+                    val date=java.time.Instant.ofEpochMilli(day).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                    val name="Raha-$date-${length}d"
+                    if(pdf) pdfPicker.launch("$name.pdf") else excelPicker.launch("$name.xlsx")
                 },
                 onExport = { day -> exportDay = day; filePicker.launch(if(day == null) "raha-snapshots.csv" else "raha-daily-$day.csv") },
                 onBackground = { enabled ->

@@ -20,7 +20,7 @@ internal static class Brand {
     }
     public static Font Font(float size)=>new(fonts.Families[0],size,FontStyle.Regular);
 }
-internal sealed record Options(int Minutes=60, int Theme=0, bool HideOnMinimize=true,int Limit=0);
+internal sealed record Options(int Minutes=60, int Theme=0, bool HideOnMinimize=true,int Limit=0,int MonthGiB=0);
 internal sealed partial class Dashboard {
     readonly NotifyIcon tray=new();
     readonly ComboBox span=new();
@@ -120,7 +120,11 @@ internal sealed partial class Dashboard {
         span.DropDownStyle=ComboBoxStyle.DropDownList;span.Items.AddRange(new[]{Ui.T("یک روز", "1 day"),Ui.T("۷ روز", "7 days"),Ui.T("۳۰ روز", "30 days")});span.SelectedIndex=0;
         _historyButton.Text=Ui.T("نمایش گزارش", "Show report"); _historyButton.Click+=(_,_)=>ShowHistory(); _exportButton.Click+=(_,_)=>ExportHistory();
         var reports=new Panel();reports.Controls.Add(report);
-        reports.Controls.Add(Actions(_historyDay,span,_historyButton,_exportButton,ActionButton(Ui.T("پوشهٔ تاریخچه", "History folder"),(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_history.Folder){UseShellExecute=true}))));
+        reports.Controls.Add(Actions(_historyDay,span,_historyButton,_exportButton,
+            ActionButton("Excel",(_,_)=>ExportRange(false)),
+            ActionButton(Ui.T("چاپ یا PDF","Print or PDF"),(_,_)=>ExportRange(true)),
+            ActionButton(Ui.T("برآورد ماه جاری","Monthly estimate"),(_,_)=>MonthlyEstimate()),
+            ActionButton(Ui.T("پوشهٔ تاریخچه", "History folder"),(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_history.Folder){UseShellExecute=true}))));
         reports.Controls.Add(new Label{Text=Ui.T("گزارش شبکه   /   تاریخ پایان و طول بازه", "Network report   /   End date and period"),Dock=DockStyle.Top,Height=60,Font=Brand.Font(15)});
         AddPage(Ui.T("گزارش‌ها", "Reports"),reports);
         int[] choices={30,60,180,360,720,1440};
@@ -138,6 +142,10 @@ internal sealed partial class Dashboard {
             try {File.WriteAllText(Ui.Preference,Ui.English?"fa":"en");MessageBox.Show(Ui.T("برای نمایش انگلیسی برنامه را دوباره باز کنید.","Restart to use Persian."));}
             catch(Exception e){ MessageBox.Show(e.Message); }
         }));
+        settings.Controls.Add(new Label{AutoSize=true,Text=Ui.T("سقف ماه میلادی با احتساب شبکهٔ محلی","Monthly budget including LAN")});
+        int[] monthly={0,1,2,5,10,20,50,100,200,500,1000};
+        settings.Controls.Add(Pick(monthly.Select(n=>n==0?Ui.T("خاموش","Off"):n+" GiB").ToArray(),
+            Array.IndexOf(monthly,options.MonthGiB),i=>{options=options with{MonthGiB=monthly[i]};SaveOptions();}));
         AddArchive(settings);
         AddPage(Ui.T("تنظیمات", "Settings"),settings);
         Theme();

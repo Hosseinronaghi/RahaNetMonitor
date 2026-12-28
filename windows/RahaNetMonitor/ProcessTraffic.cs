@@ -115,10 +115,15 @@ internal sealed partial class Dashboard {
         var filter=new TextBox{PlaceholderText=Ui.T("نام یا PID", "Name or PID"),Width=135};
         var info=new Label{Dock=DockStyle.Bottom,Height=76};
         var records=new List<ProcessUsage>();
+        var displayed=day.Value.Date;
         void Render(){
+            var prior=table.CurrentRow?.Tag as ProcessUsage;
             table.Rows.Clear();
             foreach(var p in records.Where(p=>p.Program.Contains(filter.Text,StringComparison.OrdinalIgnoreCase)||p.Pid.ToString().Contains(filter.Text))){
                 int ix=table.Rows.Add(p.Program,p.Pid,p.Protocol,p.Scope,Format(p.Rx),Format(p.Tx));
+                table.Rows[ix].Tag=p;
+                if(prior!=null && prior.Pid==p.Pid && prior.Started==p.Started && prior.Protocol==p.Protocol && prior.Scope==p.Scope)
+                    table.CurrentCell=table.Rows[ix].Cells[0];
                 if(p.Started>0)table.Rows[ix].Cells[0].ToolTipText=new DateTime(p.Started,DateTimeKind.Utc).ToLocalTime().ToString();
             }
         }
@@ -129,8 +134,10 @@ internal sealed partial class Dashboard {
             try {
                 var date=day.Value.Date;
                 var source=traffic??=new ProcessTraffic(_history.Folder);
-                records=await Task.Run(()=>source.Read(date));
-                if(IsDisposed)return;
+                var loaded=await Task.Run(()=>source.Read(date));
+                if(IsDisposed || day.Value.Date!=date)return;
+                displayed=date;
+                records=loaded;
                 info.Text=source.Status+Ui.T("\nهر ردیف مربوط به یک نمونهٔ پردازش و پروتکل است. Other الزاماً اینترنت عمومی نیست.", "\nEach row represents one process instance and protocol. Other does not necessarily mean Internet traffic.");
                 Render();
             } catch(Exception e){if(!IsDisposed)info.Text=e.Message;}finally{loading=false;}
@@ -145,9 +152,26 @@ internal sealed partial class Dashboard {
         var timer=new System.Windows.Forms.Timer{Interval=4000};
         timer.Tick+=(_,_)=>RefreshRows();
         panel.VisibleChanged+=(_,_)=>{timer.Enabled=panel.Visible;if(panel.Visible)RefreshRows();};
-        day.ValueChanged+=(_,_)=>RefreshRows(); filter.TextChanged+=(_,_)=>Render();
+        day.ValueChanged+=(_,_)=>{records.Clear();Render();RefreshRows();}; filter.TextChanged+=(_,_)=>Render();
         panel.Controls.Add(table);panel.Controls.Add(info);
-        panel.Controls.Add(Actions(start,stop,day,filter,ActionButton(Ui.T("بازخوانی", "Refresh"),(_,_)=>RefreshRows())));
+        var review=ActionButton(Ui.T("بررسی فایل و سرویس‌ها","File and services"),async(sender,_)=>{
+            if(table.CurrentRow?.Tag is not ProcessUsage row)return;
+            var button=(Button)sender!;
+            button.Enabled=false;
+            try {
+                var details=await ProcessReview.Inspect(row);
+                if(!IsDisposed)MessageBox.Show(this,details,row.Program);
+            } catch(Exception e){if(!IsDisposed)MessageBox.Show(this,e.Message);}
+            finally{if(!IsDisposed)button.Enabled=true;}
+        });
+        var export=ActionButton("Excel",(_,_)=>{
+            var entries=table.Rows.Cast<DataGridViewRow>().Select(r=>r.Tag).OfType<ProcessUsage>().ToArray();
+            if(entries.Length==0){MessageBox.Show(this,Ui.T("ردیفی برای صدور وجود ندارد","No rows to export"));return;}
+            var dateText=DateText(displayed);
+            SaveExcel(entries.Select(p=>new object[]{dateText,p.Program,p.Pid,p.Started>0?new DateTime(p.Started,DateTimeKind.Utc).ToString("O"):"",p.Protocol,p.Scope,p.Rx,p.Tx})
+                .Prepend(new object[]{"Local date","Process","PID","Start UTC","Protocol","Scope","RX bytes","TX bytes"}),"Raha-apps-"+dateText);
+        });
+        panel.Controls.Add(Actions(start,stop,day,filter,ActionButton(Ui.T("بازخوانی", "Refresh"),(_,_)=>RefreshRows()),review,export));
         panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=66,Text=Ui.T("مصرف برنامه‌ها   /   TCP و UDP • آزمایشی\nبا شروع پایش، نام و شناسهٔ پردازش و حجم ترافیک تا ۳۰ روز روی دستگاه ذخیره می‌شود.", "App traffic • TCP and UDP • experimental\nProcess names, IDs and byte totals are stored locally for up to 30 days when enabled.")});
         AddPage(Ui.T("برنامه‌ها", "Apps"),panel);
         FormClosed+=(_,_)=>{timer.Dispose();traffic?.Dispose();};

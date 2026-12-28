@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>1.0.0-rc2</Version>
+    <Version>1.0.0-rc3</Version>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
@@ -13,6 +13,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="3.1.21" />
     <EmbeddedResource Include="../../android/app/src/main/res/font/vazirmatn_regular.ttf" LogicalName="Vazirmatn.ttf" />
+    <EmbeddedResource Include="../../android/app/src/main/assets/workbook/*.xml" LogicalName="workbook.%(Filename).xml" />
     <EmbeddedResource Include="../../assets/Vazirmatn-OFL.txt" LogicalName="Vazirmatn-OFL.txt" />
   </ItemGroup>
 </Project>

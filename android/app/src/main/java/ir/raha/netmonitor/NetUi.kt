@@ -416,7 +416,7 @@ private fun AppsScreen(state: MonitorUiState, openApp: (AppTraffic) -> Unit, pad
 }
 
 @Composable
-private fun HistoryScreen(state: MonitorUiState, onExport: (Long?) -> Unit, pad: PaddingValues) {
+private fun HistoryScreen(state: MonitorUiState, onDocument: (Long,Int,Boolean)->Unit, onExport: (Long?) -> Unit, pad: PaddingValues) {
     var selectedDay by rememberSaveable { mutableLongStateOf(0L) }
     val selected = state.dailyReports.firstOrNull { it.start == selectedDay }
         ?: state.dailyReports.firstOrNull()
@@ -441,7 +441,7 @@ private fun HistoryScreen(state: MonitorUiState, onExport: (Long?) -> Unit, pad:
                 }
             }
         }
-        item { ReportRange(state.dailyReports,selected) }
+        item { ReportRange(state.dailyReports,selected,onDocument) }
         if(state.permission) item { MonthlyPlan() }
         item { SectionCaption(tr("مصرف روزانه به تفکیک برنامه", "Daily usage by app"), tr("روز را انتخاب کن؛ هر UID فقط یک‌بار و با آخرین برداشت معتبر همان روز حساب می‌شود.", "Select a date. Each UID contributes its last valid reading once.")) }
         item {
@@ -457,7 +457,12 @@ private fun HistoryScreen(state: MonitorUiState, onExport: (Long?) -> Unit, pad:
         if (selected != null) {
             item {
                 SurfacePanel {
-                    TextButton(onClick = { onExport(selected.start) }) { Text(tr("خروجی CSV این روز", "Export day as CSV")) }
+                    Text(tr("خروجی این روز", "Export day"))
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        TextButton(onClick = { onExport(selected.start) }) { Text("CSV") }
+                        TextButton(onClick = { onDocument(selected.start,1,false) }) { Text("Excel") }
+                        TextButton(onClick = { onDocument(selected.start,1,true) }) { Text("PDF") }
+                    }
                     Text(if(selected.latestCapture == selected.end - 1) tr("بازخوانی کل روز", "Full-day query") else tr("تا آخرین ثبت معتبر", "Through last valid reading"))
                     Text(selected.label, style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold)
@@ -673,7 +678,7 @@ private fun SettingsScreen(
                 Text(tr("اطلاعات ثبت‌شده در حافظهٔ محلی دستگاه می‌مانند. برنامه از VPN محلی استفاده نمی‌کند و ترافیک رمزنگاری‌شده یا مقصد هر اتصال را نمی‌خواند.", "Data stays on this device. No local VPN, traffic decryption or destination collection."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(tr("نسخهٔ ۱.۰.۰-rc۲ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی", "1.0.0-rc2 • Test build, physical device tests pending"),
+                Text(tr("نسخهٔ ۱.۰.۰-rc۳ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی", "1.0.0-rc2 • Test build, physical device tests pending"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -688,7 +693,7 @@ fun RahaMonitorApp(
     state: MonitorUiState,
     onRefresh: () -> Unit,
     onOpenPermission: () -> Unit,
-    onExport: (Long?) -> Unit,
+    onDocument: (Long,Int,Boolean)->Unit, onExport: (Long?) -> Unit,
     onBackground: (Boolean) -> Unit,
     onThreshold: (Int) -> Unit,
     onTheme: (String) -> Unit,
@@ -766,7 +771,7 @@ fun RahaMonitorApp(
                     Section.Overview -> OverviewScreen(state, onOpenPermission, onRefresh,
                         { selection = it }, padding) { section = Section.Alerts }
                     Section.Apps -> AppsScreen(state, { selection = it }, padding)
-                    Section.History -> HistoryScreen(state, onExport, padding)
+                    Section.History -> HistoryScreen(state, onDocument, onExport, padding)
                     Section.Alerts -> AlertsScreen(state, padding) { selection=it }
                     Section.Settings -> SettingsScreen(onBackup,onRestore,state, onOpenPermission, onBackground,
                         onThreshold, onTheme, onInterval, padding)
