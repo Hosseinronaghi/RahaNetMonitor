@@ -15,8 +15,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          run="repos/$GITHUB_REPOSITORY/actions/runs/52314177194"
-          test "$(gh api "$run" --jq .head_sha)" = 'b402c4e4a3ac823d1217832fe4240e15cff53de6'
+          run="repos/$GITHUB_REPOSITORY/actions/runs/52315751061"
+          test "$(gh api "$run" --jq .head_sha)" = 'b5d7534efe87522d4f65dadfc893e8679f274ec3'
           for i in {1..60}; do
             result="$(gh api "$run" --jq .status)"
             if [[ "$result" == completed ]]; then break; fi
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: RahaNetMonitor-android-Preview-1.0.0-rc2
-          run-id: 52314177194
+          run-id: 52315751061
           github-token: ${{ github.token }}
       - run: |
           mv "$(find . -name '*.apk' -print -quit)" preview.apk
@@ -74,14 +74,24 @@ jobs:
             adb shell pidof ir.raha.netmonitor.preview
             python window.py
             adb pull /sdcard/view.xml reinstall.xml
+            adb shell appops set ir.raha.netmonitor.preview GET_USAGE_STATS allow
+            adb shell am force-stop ir.raha.netmonitor.preview
+            adb shell am start -W -n ir.raha.netmonitor.preview/ir.raha.netmonitor.MainActivity
+            sleep 6
+            python window.py
+            adb pull /sdcard/view.xml authorized.xml
+            adb exec-out screencap -p > authorized.png
       - run: |
           python - <<'PY'
           import xml.etree.ElementTree as ET
-          for f in ["home.xml","reinstall.xml"]:
+          for f in ["home.xml","reinstall.xml","authorized.xml"]:
               root=ET.parse(f)
               labels=[node.get("text") for node in root.iter("node") if node.get("package")=="ir.raha.netmonitor.preview"]
               assert "خانه" in labels and "تنظیمات" in labels and "امنیت" in labels,labels
-              print(f,"navigation present")
+              assert not any("خواندن تاریخچه ناموفق" in label or "coroutine scope" in label for label in labels),labels
+              if f=="authorized.xml":
+                  assert "دسترسی به آمار مصرف فعال نیست" not in labels,labels
+              print(f,"navigation present, no false history error")
           PY
       - uses: actions/upload-artifact@v4
         if: always()
@@ -91,3 +101,5 @@ jobs:
             home.png
             home.xml
             reinstall.xml
+            authorized.xml
+            authorized.png
