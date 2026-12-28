@@ -3,6 +3,8 @@ package ir.raha.netmonitor
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -15,6 +17,8 @@ class NavigationSmokeTest {
 
     @Test fun allSectionsOpenWithoutBlockingOnUsagePermission() {
         compose.onNodeWithTag("screen_overview").assertExists()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("خواندن تاریخچه ناموفق",substring=true).assertCountEquals(0)
         compose.onNodeWithTag("tab_apps").performClick()
         compose.onNodeWithTag("screen_apps").assertExists()
         compose.onNodeWithTag("tab_alerts").performClick()
@@ -25,5 +29,7 @@ class NavigationSmokeTest {
         compose.onNodeWithTag("screen_settings").assertExists()
         compose.onNodeWithTag("tab_overview").performClick()
         compose.onNodeWithTag("screen_overview").assertExists()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("خواندن تاریخچه ناموفق",substring=true).assertCountEquals(0)
     }
 }

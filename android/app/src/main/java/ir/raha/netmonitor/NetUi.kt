@@ -160,7 +160,7 @@ private fun AccessPanel(onPermission: () -> Unit, compact: Boolean = false) {
 
 @Composable
 private fun Notice(message: String, danger: Boolean = false) {
-    val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    val color = if (danger) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(shape = RoundedCornerShape(16.dp),
         color = if (danger) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant) {
         Row(Modifier.fillMaxWidth().padding(13.dp),
@@ -442,6 +442,7 @@ private fun HistoryScreen(state: MonitorUiState, onExport: (Long?) -> Unit, pad:
             }
         }
         item { ReportRange(state.dailyReports,selected) }
+        if(state.permission) item { MonthlyPlan() }
         item { SectionCaption(tr("مصرف روزانه به تفکیک برنامه", "Daily usage by app"), tr("روز را انتخاب کن؛ هر UID فقط یک‌بار و با آخرین برداشت معتبر همان روز حساب می‌شود.", "Select a date. Each UID contributes its last valid reading once.")) }
         item {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -481,8 +482,8 @@ private fun HistoryScreen(state: MonitorUiState, onExport: (Long?) -> Unit, pad:
                     Text("UID ${entry.uid}   ↓ ${humanBytes(entry.rx)}    ↑ ${humanBytes(entry.tx)}",
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodySmall)
-                    Text(tr("وای‌فای","Wi-Fi")+" ↓ ${humanBytes(entry.wifiRx)}   ↑ ${entry.wifiTx?.let(::humanBytes) ?: "ثبت نشده"}")
-                    Text(tr("موبایل","Mobile")+" ↓ ${humanBytes(entry.mobileRx)}    ↑ ${entry.mobileTx?.let(::humanBytes) ?: "ثبت نشده"}",
+                    Text(tr("وای‌فای","Wi-Fi")+" ↓ ${humanBytes(entry.wifiRx)}   ↑ ${entry.wifiTx?.let(::humanBytes) ?: tr("ثبت نشده","Not recorded")}")
+                    Text(tr("موبایل","Mobile")+" ↓ ${humanBytes(entry.mobileRx)}    ↑ ${entry.mobileTx?.let(::humanBytes) ?: tr("ثبت نشده","Not recorded")}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall)
                 }
@@ -633,7 +634,7 @@ private fun SettingsScreen(
                         listOf(30 to tr("۳۰ دقیقه", "30 min"), 60 to tr("۱ ساعت", "1 hour"), 180 to tr("۳ ساعت", "3 hours")),
                         listOf(360 to tr("۶ ساعت", "6 hours"), 720 to tr("۱۲ ساعت", "12 hours"), 1440 to tr("۲۴ ساعت", "24 hours"))
                     ).forEach { group ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             group.forEach { (minutes, label) ->
                                 FilterChip(selected = state.intervalMinutes == minutes,
                                     onClick = { onInterval(minutes) }, label = { Text(label) })
@@ -646,7 +647,7 @@ private fun SettingsScreen(
         item {
             SurfacePanel {
                 SectionCaption(tr("آستانهٔ هشدار", "Alert threshold"), tr("افزایش هر منبع از ثبت قبلی", "Change for each source since last reading"))
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf(100, 500, 1000).forEach { number ->
                         FilterChip(selected = state.thresholdMiB == number,
                             onClick = { onThreshold(number) },
@@ -658,7 +659,7 @@ private fun SettingsScreen(
         item {
             SurfacePanel {
                 SectionCaption(tr("ظاهر", "Appearance"), tr("حالت نمایش برنامه", "Theme"))
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf("dark" to tr("تاریک", "Dark"), "light" to tr("روشن", "Light"), "system" to tr("سیستم", "System")).forEach { (key, label) ->
                         FilterChip(selected = state.themeMode == key, onClick = { onTheme(key) },
                             label = { Text(label) }, shape = RoundedCornerShape(12.dp))

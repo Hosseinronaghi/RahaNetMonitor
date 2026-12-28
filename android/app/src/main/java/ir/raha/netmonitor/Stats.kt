@@ -47,10 +47,11 @@ class Stats(private val context: Context) {
     } catch (_: RuntimeException) { false }
 
     fun today(): UsageReport = range(System.currentTimeMillis())
-    fun range(at: Long, fullDay: Boolean = false): UsageReport {
+    fun range(at: Long, fullDay: Boolean = false, month:Boolean = false): UsageReport {
         if (!hasAccess()) throw SecurityException(tr("دسترسی به آمار مصرف اینترنت فعال نشده است.", "Usage access is disabled."))
         val start = Calendar.getInstance().apply {
             timeInMillis = at
+            if(month)set(Calendar.DAY_OF_MONTH,1)
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)

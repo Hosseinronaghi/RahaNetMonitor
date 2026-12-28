@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "ir.raha.netmonitor"
     compileSdk = 35
-    defaultConfig { applicationId = "ir.raha.netmonitor"; minSdk = 26; targetSdk = 35; versionCode = 16; versionName = "1.0.0-rc2"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
+    defaultConfig { applicationId = "ir.raha.netmonitor"; minSdk = 26; targetSdk = 35; versionCode = 17; versionName = "1.0.0-rc2"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
     defaultConfig.resValue("string", "app_name", "Raha Net Monitor")
     buildTypes {
         getByName("debug") {

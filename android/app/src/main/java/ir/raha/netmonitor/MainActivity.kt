@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
                         } ?: throw java.io.IOException(tr("فایل انتخاب‌شده قابل نوشتن نیست.", "Cannot write to the selected file."))
                     }
                     Toast.makeText(this@MainActivity, tr("گزارش ذخیره شد.", "Report saved."), Toast.LENGTH_SHORT).show()
-                } catch (e: Exception) {
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                     Toast.makeText(this@MainActivity, tr("خطای خروجی: ${e.localizedMessage}", "Export failed · ${e.localizedMessage}"), Toast.LENGTH_LONG).show()
                 }
             }
@@ -109,7 +109,7 @@ class MainActivity : ComponentActivity() {
                         recent = value.third.second
                         dailyReports = value.third.third.first
                         unusual = value.third.third.second
-                    } catch (e: Exception) {
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                         // Clear any stale screen values when an OS permission is revoked mid-fetch.
                         currentReport = null
                         changes = null
@@ -128,6 +128,8 @@ class MainActivity : ComponentActivity() {
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
             LaunchedEffect(resumeCount) {
+                if(resumeCount==0) return@LaunchedEffect
+                lastError=null
                 val granted = collector.hasAccess()
                 permission = granted
                 if (granted) refresh()
@@ -147,7 +149,7 @@ class MainActivity : ComponentActivity() {
                         recent = saved.second
                         dailyReports = saved.third.first
                         unusual = saved.third.second
-                    } catch (e: Exception) {
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                         lastError = tr("خواندن تاریخچه ناموفق بود: ${e.localizedMessage}", "Could not read history · ${e.localizedMessage}")
                     }
                 }
@@ -210,7 +212,7 @@ class MainActivity : ComponentActivity() {
                                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                                 notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
-                        } catch (e: Exception) {
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                             Toast.makeText(this, tr("تغییر وضعیت پایش ناموفق بود: ${e.localizedMessage}", "Cannot update monitoring · ${e.localizedMessage}"), Toast.LENGTH_LONG).show()
                         }
                     }
@@ -227,7 +229,7 @@ class MainActivity : ComponentActivity() {
                     try {
                         BackgroundMonitor.setInterval(applicationContext, minutes)
                         intervalMinutes = minutes
-                    } catch (e: Exception) {
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                         Toast.makeText(this, tr("ثبت بازهٔ جدید ناموفق بود: ${e.localizedMessage}", "Cannot change interval · ${e.localizedMessage}"), Toast.LENGTH_LONG).show()
                     }
                 }

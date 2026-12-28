@@ -54,3 +54,51 @@ import java.util.Calendar
         for((name,total) in top)Text("$name   •   "+humanBytes(total),style=MaterialTheme.typography.bodyMedium)
     }
 }
+
+@Composable internal fun MonthlyPlan() {
+    val context=LocalContext.current
+    val prefs=remember { context.getSharedPreferences("raha_budget",Context.MODE_PRIVATE) }
+    var budget by remember {mutableIntStateOf(prefs.getInt("monthly",0))}
+    var detail by remember {mutableStateOf("")}
+    var read by remember {mutableIntStateOf(0)}
+    var active by remember{mutableStateOf(false)}
+    LaunchedEffect(read,budget) {
+        if(read==0 || budget==0)return@LaunchedEffect
+        active=true
+        try {
+            val now=System.currentTimeMillis()
+            val stats=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                Stats(context.applicationContext).range(now,month=true)
+            }
+            require(stats.complete)
+            val total=stats.apps.sumOf{it.mobileRx+it.mobileTx}
+            val left=budget*1073741824L-total
+            val start=Calendar.getInstance().apply{timeInMillis=DailyReports.dayStart(now);set(Calendar.DAY_OF_MONTH,1)}
+            val elapsed=now-start.timeInMillis
+            val end=(start.clone() as Calendar).apply{add(Calendar.MONTH,1)}.timeInMillis
+            val forecast=if(total>0 && elapsed>=2*86400000L && left>0){
+                val remaining=left.toDouble()/total*elapsed
+                if(remaining>=end-now)tr("با روند فعلی تا پایان ماه کافی است.","At this pace the budget should last this month.")
+                else tr("روزهای باقیمانده با میانگین فعلی  ","Estimated days left at current pace   ")+java.text.DecimalFormat("0.0").format(remaining/86400000)
+            } else ""
+            detail=tr("مصرف موبایل از ابتدای ماه میلادی  ","Mobile data since month start   ")+humanBytes(total)+"\n"+
+                (if(left>0)tr("مانده  ","Available   ")+humanBytes(left) else tr("سقف مصرف تکمیل شده","Budget reached"))+"\n"+forecast
+        } catch(e:kotlinx.coroutines.CancellationException){throw e}
+        catch(_:Exception){detail=tr("آمار کامل ماه در دسترس نیست.","Monthly statistics unavailable.")}
+        finally{active=false}
+    }
+    SurfacePanel {
+        Text(tr("بودجهٔ ماهانهٔ موبایل","Monthly mobile plan"),style=MaterialTheme.typography.titleMedium)
+        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            listOf(0,1,2,5,10,20,50,100).forEach {gb->
+                FilterChip(selected=budget==gb,onClick={budget=gb;detail="";prefs.edit().putInt("monthly",gb).apply();read++},
+                    label={Text(if(gb==0)tr("خاموش","Off") else humanBytes(gb*1073741824L))})
+            }
+        }
+        if(budget>0){
+            if(detail.isNotEmpty())Text(detail)
+            TextButton(enabled=!active,onClick={read++}) {Text(tr("محاسبه از آمار دستگاه","Calculate from device counters"))}
+            Text(tr("پیش‌بینی از روز سوم بر اساس میانگین مصرف است و ممکن است با صورتحساب تفاوت داشته باشد.","Forecast uses the average after two days. Carrier billing can differ."),style=MaterialTheme.typography.bodySmall)
+        }
+    }
+}
