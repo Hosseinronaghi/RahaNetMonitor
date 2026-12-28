@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" role="img" aria-label="Raha Net Monitor logo">
+<defs><linearGradient id="teal" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#08D9BA"/><stop offset="1" stop-color="#087B98"/></linearGradient><linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#076786"/><stop offset="1" stop-color="#10365E"/></linearGradient></defs>
+<g transform="translate(378 12) scale(.74)">
+<path d="M140 18 Q158 10 176 18 L310 86 Q328 95 328 119 L328 230 Q328 280 282 319 L175 390 Q160 400 144 390 L41 322 Q0 290 0 236 L0 119 Q0 95 20 85 Z" fill="url(#teal)"/>
+<path d="M148 70 Q160 64 173 70 L268 120 Q280 126 280 144 L280 224 Q280 256 255 276 L169 340 Q157 348 145 340 L67 282 Q49 267 49 236 L49 144 Q49 127 63 120 Z" fill="#fff"/>
+<path d="M92 153 Q162 89 236 153 M121 184 Q161 146 207 184" fill="none" stroke="#0B496C" stroke-width="19" stroke-linecap="round"/><circle cx="162" cy="214" r="15" fill="#0B496C"/>
+<rect x="96" y="265" width="40" height="51" rx="11" fill="url(#teal)"/><rect x="149" y="243" width="40" height="73" rx="11" fill="url(#teal)"/><rect x="202" y="226" width="40" height="90" rx="11" fill="url(#teal)"/>
+<path d="M45 325 Q173 305 300 248 Q280 316 175 386 Q160 398 143 385 Z" fill="url(#navy)"/>
+</g>
+<text x="480" y="319" text-anchor="middle" font-family="Arial,Segoe UI,sans-serif" font-weight="700" font-size="57"><tspan fill="#08A994">Raha</tspan><tspan fill="#123B60"> Net Monitor</tspan></text>
+</svg>

@@ -1,4 +1,9 @@
 name: Build Raha Net Monitor
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
   pull_request:
@@ -26,10 +31,38 @@ jobs:
       - name: Restore
         run: dotnet restore windows/RahaNetMonitor/RahaNetMonitor.csproj
       - name: Publish Windows x64
-        run: dotnet publish windows/RahaNetMonitor/RahaNetMonitor.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o windows-publish
+        run: dotnet publish windows/RahaNetMonitor/RahaNetMonitor.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o windows-publish
+      - name: Launch dashboard and check the native message loop
+        shell: pwsh
+        run: |
+          $probe = Start-Process -FilePath (Resolve-Path windows-publish/RahaNetMonitor.exe) -ArgumentList "--verify" -PassThru -Wait -RedirectStandardError "verification.log"
+          if ($probe.ExitCode -ne 0) { Get-Content verification.log; throw "Rule checks failed" }
+          $app = Start-Process -FilePath (Resolve-Path windows-publish/RahaNetMonitor.exe) -PassThru
+          try {
+            if (!$app.WaitForInputIdle(30000)) { throw "UI timeout" }
+            Start-Sleep -Seconds 4
+            $app.Refresh()
+            if ($app.HasExited -or !$app.Responding -or $app.MainWindowHandle -eq 0) { throw "No responsive window" }
+          } finally {
+            if (!$app.HasExited) { $null = $app.CloseMainWindow(); if (!$app.WaitForExit(8000)) { $app.Kill() } }
+          }
+      - name: Test ETW TCP and UDP loopback accounting
+        shell: pwsh
+        run: |
+          $probe = Start-Process -FilePath (Resolve-Path windows-publish/RahaNetMonitor.exe) -ArgumentList "--etw-test" -PassThru
+          if (!$probe.WaitForExit(45000)) { $probe.Kill(); throw "Timeout" }
+          if ($probe.ExitCode -ne 0) { throw "Local ETW probe failed" }
+          Get-Content observed.txt
+          if ((Get-Content observed.txt -Raw) -notmatch "TCP sent bytes observed 204800, UDP sent bytes observed 25600") { throw "ETW volume mismatch" }
+      - name: Publish lightweight Windows build
+        run: dotnet publish windows/RahaNetMonitor/RahaNetMonitor.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o windows-lite
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-windows-x64-rc1
+          name: RahaNetMonitor-Lite-win-x64
+          path: windows-lite/*.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RahaNetMonitor-windows-x64-1.0.0
           path: windows-publish/
   android:
     needs: source-checks
@@ -49,13 +82,27 @@ jobs:
           test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Android lint
+      - name: Build optimized unsigned package
         working-directory: android
-        run: gradle --no-daemon lintDebug
-      - name: Build debug APK
-        working-directory: android
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease lintDebug
+      - name: Validate identity and toolchain
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          sha256sum "$tools/lib/apksigner.jar" "$apk"
+          "$tools/zipalign" -c 4 "$apk"
+          "$tools/aapt" dump badging "$apk" > manifest.txt
+          grep "^package: name='ir.raha.netmonitor.stable'" manifest.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-android-debug-rc1
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: Android-unsigned
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-test-results
+          path: |
+            android/app/build/reports/lint-results-debug.html
+            android/app/build/test-results/testDebugUnitTest/*.xml

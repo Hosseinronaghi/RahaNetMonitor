@@ -1,0 +1,13 @@
+**/build/
+**/obj/
+**/bin/
+**/.gradle/
+**/__pycache__/
+*.jks
+*.keystore
+*.pfx
+*.p12
+*.pem
+*.key
+local.properties
+.env*
