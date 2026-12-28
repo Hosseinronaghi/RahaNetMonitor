@@ -9,9 +9,7 @@ internal static class ProcessReview {
     const string Script="""
         $ErrorActionPreference = 'Stop'
         [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-        $target = Get-Process -Id ([int]$env:RAHA_PROCESS_ID)
-        if ($target.StartTime.ToUniversalTime().Ticks -ne [long]$env:RAHA_PROCESS_START) {throw 'Process changed'}
-        $path = $target.MainModule.FileName
+        $path = $env:RAHA_PROCESS_FILE
         $status = 'Unavailable'
         $subject = ''
         $services = $null
@@ -21,20 +19,25 @@ internal static class ProcessReview {
           $subject = [string]$signature.SignerCertificate.Subject
         } catch {}
         try {
-          $matchesFound = @(Get-CimInstance Win32_Service -Filter ("ProcessId=" + $target.Id) | Select-Object -ExpandProperty Name)
+          $matchesFound = @(Get-CimInstance Win32_Service -Filter ('ProcessId=' + [int]$env:RAHA_PROCESS_ID) | Select-Object -ExpandProperty Name)
           $services = $matchesFound -join ', '
         } catch {}
-        if ($target.HasExited) {throw 'Process ended'}
         [pscustomobject]@{Path=$path; Status=$status; Publisher=$subject; Services=$services} | ConvertTo-Json -Compress
         """;
     public static async Task<string> Inspect(ProcessUsage row) {
         if(row.Pid<=0 || row.Started<=0) return Ui.T("زمان شروع برای تطبیق شناسه موجود نیست.","No start time for identity verification.");
+        var stale=Ui.T("پردازش پایان یافته، تغییر کرده یا دسترسی محدود است.","Process ended, identity changed or access denied.");
+        using var target=Process.GetProcessById(row.Pid);
+        if(target.StartTime.ToUniversalTime().Ticks!=row.Started || target.HasExited)return stale;
+        var path=target.MainModule?.FileName;
+        if(string.IsNullOrEmpty(path))return stale;
+        var identity=row.Program+"   •   PID "+row.Pid+"\n"+path+"\n\n";
         var info=new ProcessStartInfo {
             FileName=Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe"),
             UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true,StandardOutputEncoding=Encoding.UTF8
         };
         info.Environment["RAHA_PROCESS_ID"]=row.Pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        info.Environment["RAHA_PROCESS_START"]=row.Started.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        info.Environment["RAHA_PROCESS_FILE"]=path;
         foreach(var value in new[]{"-NoProfile","-NonInteractive","-Command",Script}) info.ArgumentList.Add(value);
         using var process=Process.Start(info)??throw new InvalidOperationException();
         using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -43,10 +46,11 @@ internal static class ProcessReview {
         try {await process.WaitForExitAsync(timeout.Token);}
         catch(OperationCanceledException) {
             try {process.Kill(true);}catch(InvalidOperationException){}
-            return Ui.T("مهلت بررسی پایان یافت.","Review timed out.");
+            return target.HasExited?stale:identity+Ui.T("مهلت خواندن امضا و سرویس‌ها پایان یافت.","Signature and services check timed out.");
         }
         await errors;
-        if(process.ExitCode!=0)return Ui.T("پردازش پایان یافته، تغییر کرده یا دسترسی محدود است.","Process ended, identity changed or access denied.");
+        if(target.HasExited)return stale;
+        if(process.ExitCode!=0)return identity+Ui.T("اطلاعات امضا و سرویس‌ها در دسترس نیست.","Signature and services unavailable.");
         using var result=JsonDocument.Parse(await output);
         string Field(string name)=>result.RootElement.GetProperty(name).GetString()??"—";
         var services=Field("Services");
@@ -57,7 +61,7 @@ internal static class ProcessReview {
             "HashMismatch"=>Ui.T("محتوا با امضا همخوان نیست. فایل را با ابزار امنیتی بررسی کنید.","Signature mismatch. Scan the file with your security software."),
             _=>Ui.T("اعتبار امضا تأیید نشد.","Signature validity could not be confirmed.")
         };
-        return row.Program+"   •   PID "+row.Pid+"\n"+Field("Path")+"\n\n"+
+        return identity+
             Ui.T("امضای فایل فعلی  ","Current file signature  ")+state+"\n"+note+"\n"+
             Ui.T("ناشر  ","Publisher  ")+Field("Publisher")+"\n\n"+
             Ui.T("سرویس‌های این پردازش  ","Hosted services  ")+(services==""?Ui.T("سرویسی گزارش نشد","None reported"):services)+"\n"+

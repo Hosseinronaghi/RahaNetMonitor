@@ -35,8 +35,8 @@ jobs:
       - name: Launch dashboard and check the native message loop
         shell: pwsh
         run: |
-          $probe = Start-Process -FilePath (Resolve-Path windows-publish/RahaNetMonitor.exe) -ArgumentList "--verify" -PassThru -Wait
-          if ($probe.ExitCode -ne 0) { throw "Rule checks failed" }
+          $probe = Start-Process -FilePath (Resolve-Path windows-publish/RahaNetMonitor.exe) -ArgumentList "--verify" -PassThru -Wait -RedirectStandardError "verification.log"
+          if ($probe.ExitCode -ne 0) { Get-Content verification.log; throw "Rule checks failed" }
           $app = Start-Process -FilePath (Resolve-Path windows-publish/RahaNetMonitor.exe) -PassThru
           try {
             if (!$app.WaitForInputIdle(30000)) { throw "UI timeout" }

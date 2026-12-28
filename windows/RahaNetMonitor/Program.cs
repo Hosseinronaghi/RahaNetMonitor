@@ -14,7 +14,11 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
-        if(Environment.GetCommandLineArgs().Contains("--verify")){ Verification.Run(); return; }
+        if(Environment.GetCommandLineArgs().Contains("--verify")){
+            try { Verification.Run(); }
+            catch(Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode=1; }
+            return;
+        }
         var args=Environment.GetCommandLineArgs();
         if(args.Length==2 && args[1]=="--etw-test"){ EtwTest.Run("observed.txt"); return; }
         ApplicationConfiguration.Initialize();
