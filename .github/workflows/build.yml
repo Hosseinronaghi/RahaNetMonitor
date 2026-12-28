@@ -112,6 +112,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: RahaNetMonitor-android-Preview-1.0.0-rc3
@@ -127,22 +128,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            sha256sum app-preview.apk
-            adb install app-preview.apk
-            adb shell am start -W -n ir.raha.netmonitor.preview/ir.raha.netmonitor.MainActivity
-            sleep 5
-            adb shell uiautomator dump /sdcard/home.xml
-            adb pull /sdcard/home.xml
-            grep -q 'مصرف امروز' home.xml
-            adb shell appops set ir.raha.netmonitor.preview GET_USAGE_STATS allow
-            adb shell am force-stop ir.raha.netmonitor.preview
-            adb shell am start -W -n ir.raha.netmonitor.preview/ir.raha.netmonitor.MainActivity
-            sleep 6
-            adb shell uiautomator dump /sdcard/allowed.xml
-            adb pull /sdcard/allowed.xml
-            grep -q 'مصرف امروز' allowed.xml
-            grep -q 'منبع' allowed.xml
-            adb exec-out screencap -p > dashboard.png
+            bash scripts/check-preview-ui.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
