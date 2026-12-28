@@ -84,14 +84,19 @@ class SampleWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
                 val threshold = BackgroundMonitor.thresholdMiB(applicationContext).toLong() * 1024 * 1024
                 val canNotify = Build.VERSION.SDK_INT < 33 ||
                     applicationContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-                for (highest in changes) if (canNotify && highest.value.rx + highest.value.tx >= threshold &&
-                    AlertThrottle.shouldNotify(applicationContext, highest.key)) {
-                    val name = report.apps.firstOrNull { it.uid == highest.key }?.name ?: "UID ${highest.key}"
-                    BackgroundMonitor.alert(applicationContext, tr("هشدار مصرف اینترنت", "Network usage alert"), tr("$name از برداشت قبلی بیش از ${BackgroundMonitor.thresholdMiB(applicationContext)} مگابایت مصرف کرده است.", "$name used at least ${BackgroundMonitor.thresholdMiB(applicationContext)} MiB since the last reading."), highest.key)
+                if(canNotify) for(app in report.apps) {
+                    val delta=changes[app.uid]?:continue
+                    val upload=Watch.highSend(delta.tx,delta.rx)
+                    if(!upload && (delta.rx+delta.tx<threshold || Watch.trusted(applicationContext,app)))continue
+                    if(!AlertThrottle.shouldNotify(applicationContext,app.uid,upload))continue
+                    val title=if(upload)tr("ارسال نیازمند بررسی","Review upload") else tr("هشدار مصرف اینترنت","Usage alert")
+                    val message=app.name+"  ↑ "+humanBytes(delta.tx)+"   ↓ "+humanBytes(delta.rx)+tr(" از ثبت قبلی"," since last reading")
+                    BackgroundMonitor.alert(applicationContext,title,message,app.uid)
                 }
             }
             Result.success()
-        } catch (_: SecurityException) { Result.failure() }
+        } catch (e:kotlinx.coroutines.CancellationException){throw e}
+        catch (_: SecurityException) { Result.failure() }
         catch (_: Exception) { if (runAttemptCount < 2) Result.retry() else Result.failure() }
     }
 }
@@ -100,10 +105,10 @@ class SampleWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
 internal object AlertThrottle {
     private const val PREF = "raha_alert_cooldown"
     private const val SIX_HOURS_MS = 6L * 60 * 60 * 1000
-    fun shouldNotify(context: Context, uid: Int): Boolean {
+    fun shouldNotify(context: Context, uid: Int, upload:Boolean=false): Boolean {
         val prefs = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        val key = "uid_$uid"
+        val key = if(upload)"upload_$uid" else "uid_$uid"
         val last = prefs.getLong(key, 0L)
         if (last > 0 && now >= last && now - last < SIX_HOURS_MS) return false
         return prefs.edit().putLong(key, now).commit()

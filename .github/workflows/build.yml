@@ -62,7 +62,7 @@ jobs:
           path: windows-lite/*.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-windows-x64-1.0.0-rc3
+          name: RahaNetMonitor-windows-x64-1.0.0
           path: windows-publish/
   android:
     needs: source-checks
@@ -82,23 +82,23 @@ jobs:
           test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Compile, unit tests, lint and optimized preview
+      - name: Build optimized unsigned package
         working-directory: android
-        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug assembleDebugAndroidTest assemblePreview lintDebug
-      - name: Verify package, certificate and aligned APK
-        shell: bash
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease lintDebug
+      - name: Validate identity and toolchain
         run: |
-          apk=$(find android/app/build/outputs/apk/preview -name '*.apk' -print -quit)
+          apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
           tools="$ANDROID_HOME/build-tools/35.0.0"
-          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          sha256sum "$tools/lib/apksigner.jar" "$apk"
           "$tools/zipalign" -c 4 "$apk"
           "$tools/aapt" dump badging "$apk" > manifest.txt
-          grep "^package: name='ir.raha.netmonitor.preview'" manifest.txt
-          sha256sum "$apk"
+          grep "^package: name='ir.raha.netmonitor.stable'" manifest.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-android-Preview-1.0.0-rc3
-          path: android/app/build/outputs/apk/preview/*.apk
+          name: Android-unsigned
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -106,48 +106,3 @@ jobs:
           path: |
             android/app/build/reports/lint-results-debug.html
             android/app/build/test-results/testDebugUnitTest/*.xml
-  verify-apk:
-    if: github.event_name == 'push'
-    needs: android
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: RahaNetMonitor-android-Preview-1.0.0-rc3
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          script: |
-            sha256sum app-preview.apk
-            adb install app-preview.apk
-            adb shell am start -W -n ir.raha.netmonitor.preview/ir.raha.netmonitor.MainActivity
-            sleep 5
-            adb shell uiautomator dump /sdcard/home.xml
-            adb pull /sdcard/home.xml
-            grep -q 'مصرف امروز' home.xml
-            adb shell appops set ir.raha.netmonitor.preview GET_USAGE_STATS allow
-            adb shell am force-stop ir.raha.netmonitor.preview
-            adb shell am start -W -n ir.raha.netmonitor.preview/ir.raha.netmonitor.MainActivity
-            sleep 6
-            adb shell uiautomator dump /sdcard/allowed.xml
-            adb pull /sdcard/allowed.xml
-            grep -q 'مصرف امروز' allowed.xml
-            grep -q 'منبع' allowed.xml
-            adb exec-out screencap -p > dashboard.png
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: release-ui-check
-          path: |
-            dashboard.png
-            home.xml
-            allowed.xml

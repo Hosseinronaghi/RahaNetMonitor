@@ -24,7 +24,7 @@ jobs:
           gradle-version: '8.11.1'
       - run: |
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-          gradle --no-daemon -p android testReleaseUnitTest lintRelease assembleRelease
+          gradle --no-daemon -PlegacyUpdate=true -p android testReleaseUnitTest lintRelease assembleRelease
       - name: Match certificate and verify signed APK
         shell: bash
         env:

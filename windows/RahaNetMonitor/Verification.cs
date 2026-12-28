@@ -24,6 +24,13 @@ internal static class Verification {
         if(!result.Contains(self.MainModule!.FileName,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Process check");
         if(ProcessReview.Inspect(identity with{Started=1}).GetAwaiter().GetResult().Contains(self.MainModule.FileName))
             throw new InvalidOperationException("Process identity mismatch");
+        var night=new DateTime(2026,12,28,3,0,0);
+        Require(QuietHours.Range(night,2)==(night.Date.AddHours(-2),night));
+        Require(QuietHours.Check(night,0,_=>[new("sample",2,1,"TCP","Other IPv4",1,25L*1048576,1)]).Count==2);
+        Require(QuietHours.Check(night,0,_=>[new("sample",2,1,"TCP","Other IPv4",1,25L*1048576)]).Count==1);
+        Require(FilePin.Read(identity with{Started=1})==null);
+        var pin=FilePin.Read(identity);
+        Require(pin!=null && pin.Digest.Length==64 && pin==FilePin.Read(identity));
         static void Require(bool ok){if(!ok)throw new InvalidOperationException("Regression");}
         Require(SecurityMonitor.Interpret("Threats","[{\"ThreatName\":\"example\",\"IsActive\":false}]").Single().Severity==Ui.T("سابقه", "History"));
         Require(SecurityMonitor.Interpret("Threats","[{\"IsActive\":true}]").Single().Severity==Ui.T("تهدید فعال", "Active threat"));

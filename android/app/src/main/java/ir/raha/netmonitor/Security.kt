@@ -82,6 +82,7 @@ private fun inspect(ctx:Context,pkg:String,uid:Int):String {
 
 @Composable internal fun PackageSecurity(app:AppTraffic) {
     val ctx=LocalContext.current
+    PinButton(app)
     for(pkg in app.packageIds) key(pkg) {
         var show by remember { mutableStateOf(false) }
         var info by remember { mutableStateOf(tr("در حال بررسی…", "Checking…")) }

@@ -7,13 +7,13 @@ using System.Text.Json;
 namespace RahaNetMonitor;
 
 // Kernel events are opt-in. Never capture payloads. Only aggregate bytes persist.
-internal sealed record ProcessUsage(string Program,int Pid,long Started,string Protocol,string Scope,long Rx,long Tx);
+internal sealed record ProcessUsage(string Program,int Pid,long Started,string Protocol,string Scope,long Rx,long Tx,int? Hour=null);
 internal sealed class ProcessTraffic : IDisposable {
     readonly object gate=new();
     readonly string folder;
     TraceEventSession? active;
     readonly Dictionary<int,(string name,long start,long seen)> identities=new();
-    readonly Dictionary<(DateTime day,int pid,long start,string protocol,string scope),ProcessUsage> buckets=new();
+    readonly Dictionary<(DateTime day,int pid,long start,string protocol,string scope,int hour),ProcessUsage> buckets=new();
     DateTime last=DateTime.UtcNow;
     bool stopping;
     volatile string status=Ui.T("پایش برنامه‌ها متوقف است", "App monitor stopped");
@@ -42,10 +42,11 @@ internal sealed class ProcessTraffic : IDisposable {
             identities[pid]=id;
         }
         var scope=NetworkScope(peer);
-        var key=(at.ToLocalTime().Date,pid,id.start,protocol,scope);
+        var local=at.ToLocalTime();
+        var key=(local.Date,pid,id.start,protocol,scope,local.Hour);
         lock(gate) {
             if(stopping)return;
-            if(!buckets.TryGetValue(key,out var item))item=new(id.name,pid,id.start,protocol,scope,0,0);
+            if(!buckets.TryGetValue(key,out var item))item=new(id.name,pid,id.start,protocol,scope,0,0,local.Hour);
             buckets[key]=item with { Rx=item.Rx+(send?0:bytes),Tx=item.Tx+(send?bytes:0) };
             if((DateTime.UtcNow-last).TotalSeconds>=15 || buckets.Count>4096)Flush();
         }
@@ -83,20 +84,33 @@ internal sealed class ProcessTraffic : IDisposable {
         }
         last=DateTime.UtcNow;
     }
-    public List<ProcessUsage> Read(DateTime day) {
+    DateTime cachedDay, cachedWrite;
+    long cachedSize=-1;
+    List<ProcessUsage> cachedRows=new();
+    static List<ProcessUsage> Combine(IEnumerable<ProcessUsage> items,bool hourly) =>
+        items.GroupBy(p=>(p.Program,p.Pid,p.Started,p.Protocol,p.Scope,Hour:hourly?p.Hour:null))
+            .Select(g=>g.First() with {Rx=g.Sum(p=>p.Rx),Tx=g.Sum(p=>p.Tx),Hour=g.Key.Hour})
+            .OrderByDescending(p=>p.Rx+p.Tx).ToList();
+    public List<ProcessUsage> Read(DateTime day,bool hourly=false) {
         List<ProcessUsage> items;
         lock(gate) {
             items=buckets.Where(p=>p.Key.day==day.Date).Select(p=>p.Value).ToList();
-            if(File.Exists(FileFor(day)))
-                foreach(var line in File.ReadLines(FileFor(day))) {
-                    try {items.AddRange(JsonSerializer.Deserialize<ProcessUsage[]>(line)??Array.Empty<ProcessUsage>());}
-                    catch(JsonException){status=Ui.T("بخشی از تاریخچه خوانده نشد", "Some history entries could not be read");}
+            var file=new FileInfo(FileFor(day));
+            if(file.Exists) {
+                if(cachedDay!=day.Date || cachedSize!=file.Length || cachedWrite!=file.LastWriteTimeUtc) {
+                    var stored=new List<ProcessUsage>();
+                    foreach(var line in File.ReadLines(file.FullName)) {
+                        try {stored.AddRange(JsonSerializer.Deserialize<ProcessUsage[]>(line)??Array.Empty<ProcessUsage>());}
+                        catch(JsonException){status=Ui.T("بخشی از تاریخچه خوانده نشد","Some history entries could not be read");}
+                    }
+                    cachedRows=Combine(stored,true);
+                    cachedDay=day.Date;cachedSize=file.Length;cachedWrite=file.LastWriteTimeUtc;
                 }
+                items.AddRange(cachedRows);
+            }
             if(active!=null)try{status=Ui.T("پایش ETW فعال • رویداد ازدست‌رفته ", "ETW active • lost events ")+active.EventsLost;}catch(InvalidOperationException){}
         }
-        return items.GroupBy(p=>(p.Program,p.Pid,p.Started,p.Protocol,p.Scope))
-            .Select(g=>g.First() with{Rx=g.Sum(p=>p.Rx),Tx=g.Sum(p=>p.Tx)})
-            .OrderByDescending(p=>p.Rx+p.Tx).ToList();
+        return Combine(items,hourly);
     }
     public void Dispose() {
         TraceEventSession? session;
@@ -151,7 +165,8 @@ internal sealed partial class Dashboard {
         var stop=ActionButton(Ui.T("توقف", "Stop"),(_,_)=>{traffic?.Dispose();RefreshRows();});
         var timer=new System.Windows.Forms.Timer{Interval=4000};
         timer.Tick+=(_,_)=>RefreshRows();
-        panel.VisibleChanged+=(_,_)=>{timer.Enabled=panel.Visible;if(panel.Visible)RefreshRows();};
+        panel.VisibleChanged+=(_,_)=>{timer.Enabled=panel.Visible && WindowState!=FormWindowState.Minimized;if(timer.Enabled)RefreshRows();};
+        Resize+=(_,_)=>{if(!IsDisposed && !Disposing)timer.Enabled=panel.Visible && WindowState!=FormWindowState.Minimized;};
         day.ValueChanged+=(_,_)=>{records.Clear();Render();RefreshRows();}; filter.TextChanged+=(_,_)=>Render();
         panel.Controls.Add(table);panel.Controls.Add(info);
         var review=ActionButton(Ui.T("بررسی فایل و سرویس‌ها","File and services"),async(sender,_)=>{
@@ -160,7 +175,7 @@ internal sealed partial class Dashboard {
             button.Enabled=false;
             try {
                 var details=await ProcessReview.Inspect(row);
-                if(!IsDisposed)MessageBox.Show(this,details,row.Program);
+                if(!IsDisposed)await ReviewFile(row,details);
             } catch(Exception e){if(!IsDisposed)MessageBox.Show(this,e.Message);}
             finally{if(!IsDisposed)button.Enabled=true;}
         });

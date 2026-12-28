@@ -47,7 +47,7 @@ internal sealed partial class Dashboard {
                         writer.WriteLine(JsonSerializer.Serialize(item));
                     }else{
                         var items=JsonSerializer.Deserialize<ProcessUsage[]>(line)??throw new InvalidDataException();
-                        if(items.Any(x=>x==null || string.IsNullOrEmpty(x.Program) || x.Rx<0 || x.Tx<0 || x.Rx>1L<<50 || x.Tx>1L<<50))throw new InvalidDataException();
+                        if(items.Any(x=>x==null || string.IsNullOrEmpty(x.Program) || x.Hour is <0 or >23 || x.Started<0 || x.Started>DateTime.MaxValue.Ticks || string.IsNullOrEmpty(x.Scope) || string.IsNullOrEmpty(x.Protocol) || x.Rx<0 || x.Tx<0 || x.Rx>1L<<50 || x.Tx>1L<<50))throw new InvalidDataException();
                         writer.WriteLine(JsonSerializer.Serialize(items));
                     }
                 }

@@ -87,8 +87,9 @@ internal sealed partial class Dashboard {
             try{
                 var findings=await SecurityMonitor.ReadAsync(cancel.Token);
                 try {
-                    var root=_history.Folder; var source=traffic??=new ProcessTraffic(root);
-                    var other=await Task.Run(()=>{var today=DateTime.Today;var extra=Signals.Changes(Enumerable.Range(0,8).Select(i=>source.Read(today.AddDays(-i))).ToArray());extra.Add(Signals.Dns(root));return extra;});
+                    var root=_history.Folder; var source=traffic??=new ProcessTraffic(root);var quiet=options.Quiet;
+                    var other=await Task.Run(()=>{var today=DateTime.Today;var extra=Signals.Changes(Enumerable.Range(0,8).Select(i=>source.Read(today.AddDays(-i))).ToArray());extra.AddRange(QuietHours.Check(DateTime.Now,quiet,d=>source.Read(d,true)));
+                        extra.Add(Signals.Dns(root));return extra;});
                     findings.AddRange(other);
                 } catch(Exception e){findings.Add(new(Ui.T("محدودیت", "Unavailable"),Ui.T("داده‌های محلی", "Local data"),e.Message,Ui.T("مجوز خواندن تاریخچه را بررسی کنید.", "Check access to usage history.")));}
                 if(IsDisposed)return;

@@ -20,7 +20,7 @@ internal static class Brand {
     }
     public static Font Font(float size)=>new(fonts.Families[0],size,FontStyle.Regular);
 }
-internal sealed record Options(int Minutes=60, int Theme=0, bool HideOnMinimize=true,int Limit=0,int MonthGiB=0);
+internal sealed record Options(int Minutes=60, int Theme=0, bool HideOnMinimize=true,int Limit=0,int MonthGiB=0,int Quiet=0);
 internal sealed partial class Dashboard {
     readonly NotifyIcon tray=new();
     readonly ComboBox span=new();
@@ -146,6 +146,10 @@ internal sealed partial class Dashboard {
         int[] monthly={0,1,2,5,10,20,50,100,200,500,1000};
         settings.Controls.Add(Pick(monthly.Select(n=>n==0?Ui.T("خاموش","Off"):n+" GiB").ToArray(),
             Array.IndexOf(monthly,options.MonthGiB),i=>{options=options with{MonthGiB=monthly[i]};SaveOptions();}));
+        settings.Controls.Add(new Label{AutoSize=true,Text=Ui.T("بازهٔ استراحت برای مرکز امنیت","Quiet hours for security review")});
+        settings.Controls.Add(Pick(["00 – 06","01 – 05","22 – 06"],Math.Clamp(options.Quiet,0,2),
+            i=>{options=options with{Quiet=i};SaveOptions();}));
+        settings.Controls.Add(ActionButton(Ui.T("فهرست اعتماد","Trusted files"),(_,_)=>ManagePins()));
         AddArchive(settings);
         AddPage(Ui.T("تنظیمات", "Settings"),settings);
         Theme();
@@ -153,7 +157,10 @@ internal sealed partial class Dashboard {
         void Restore(){Show();WindowState=FormWindowState.Normal;Activate();}
         tray.DoubleClick+=(_,_)=>Restore();
         tray.ContextMenuStrip.Items.Add(Ui.T("باز کردن", "Open"),null,(_,_)=>Restore());tray.ContextMenuStrip.Items.Add(Ui.T("خروج", "Quit"),null,(_,_)=>Close());
-        Resize+=(_,_)=>{if(WindowState==FormWindowState.Minimized && options.HideOnMinimize)Hide();};
+        Resize+=(_,_)=>{
+            _timer.Interval=WindowState==FormWindowState.Minimized?5000:1000;
+            if(WindowState==FormWindowState.Minimized && options.HideOnMinimize)Hide();
+        };
         next=DateTime.UtcNow.AddMinutes(options.Minutes);
     }
     DateTime next;
