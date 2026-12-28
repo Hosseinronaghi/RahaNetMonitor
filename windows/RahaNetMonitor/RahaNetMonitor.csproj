@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>0.8.0</Version>
+    <Version>0.9.0</Version>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
@@ -11,6 +11,7 @@
     <RootNamespace>RahaNetMonitor</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="3.1.21" />
     <EmbeddedResource Include="../../android/app/src/main/res/font/vazirmatn_regular.ttf" LogicalName="Vazirmatn.ttf" />
     <EmbeddedResource Include="../../assets/Vazirmatn-OFL.txt" LogicalName="Vazirmatn-OFL.txt" />
   </ItemGroup>

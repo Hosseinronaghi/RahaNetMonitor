@@ -111,6 +111,7 @@ internal sealed partial class Dashboard {
         home.Controls.Add(NewLabel("رابط‌های فعال   /   حجم در آخرین بازهٔ ثبت",11,Ink),0,4);
         foreach(var title in new[]{"رابط شبکه","دریافت","ارسال"})_adapters.Columns.Add("c"+_adapters.ColumnCount,title);
         home.Controls.Add(_adapters,0,5); AddPage("نمای امروز",home);
+        AddProcessPage();
         var con=new Panel();
         _connectionsButton.Click+=(_,_)=>new ConnectionsWindow().Show(this);
         con.Controls.Add(NewLabel("ارتباط‌های TCP / IPv4 همراه پردازش و مقصد\nاین فهرست تعداد بایت هر اتصال را نشان نمی‌دهد.",12,Ink));
@@ -129,6 +130,9 @@ internal sealed partial class Dashboard {
         settings.Controls.Add(Pick(new[]{"۳۰ دقیقه","۱ ساعت","۳ ساعت","۶ ساعت","۱۲ ساعت","۲۴ ساعت"},Array.IndexOf(choices,options.Minutes),i=>{options=options with{Minutes=choices[i]};SaveOptions();next=DateTime.UtcNow.AddMinutes(options.Minutes);}));
         var hide=new CheckBox{Text="با کوچک‌کردن پنجره کنار ساعت بماند",AutoSize=true,Checked=options.HideOnMinimize};
         hide.CheckedChanged+=(_,_)=>{options=options with{HideOnMinimize=hide.Checked};SaveOptions();};settings.Controls.Add(hide);
+        settings.Controls.Add(new Label {AutoSize=true,Text="هشدار مصرف روزانه • مبی‌بایت"});
+        int[] budgets={0,500,1024,2048,5120,10240};
+        settings.Controls.Add(Pick(new[]{"خاموش","۵۰۰","۱۰۲۴","۲۰۴۸","۵۱۲۰","۱۰۲۴۰"},Array.IndexOf(budgets,options.Limit),i=>{options=options with{Limit=budgets[i]};SaveOptions();}));
         AddPage("تنظیمات",settings);
         Theme();
         tray.Icon=Icon;tray.Visible=true;tray.Text="Raha Net Monitor";tray.ContextMenuStrip=new ContextMenuStrip();

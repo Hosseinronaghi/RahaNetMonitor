@@ -166,6 +166,7 @@ internal sealed partial class Dashboard : Form
         _pendingRx = 0;
         _pendingTx = 0; _peakRx = _peakTx = 0;
     }
+    private DateTime warningDay;
     private bool busy;
     private async Task SampleAsync()
     {
@@ -180,6 +181,9 @@ internal sealed partial class Dashboard : Form
             _down.Text = Format(s.RxBytesPerSec) + "/s"; _up.Text = Format(s.TxBytesPerSec) + "/s";
             _total.Text = $"↓ {Format(_sessionRx)}    ↑ {Format(_sessionTx)}";
             tray.Text = $"Raha  ↓ {_down.Text}   ↑ {_up.Text}";
+            if(options.Limit>0 && _sessionRx+_sessionTx>=options.Limit*1024L*1024L && warningDay!=today){
+                warningDay=today;tray.ShowBalloonTip(5000,"سقف مصرف امروز",_total.Text,ToolTipIcon.Warning);
+            }
             if (DateTime.UtcNow >= next) { tray.ShowBalloonTip(5000,"مصرف امروز",_total.Text,ToolTipIcon.Info); next=DateTime.UtcNow.AddMinutes(options.Minutes); }
             if (Visible && current == 0) {
                 _graph.Add(s.RxBytesPerSec, s.TxBytesPerSec);

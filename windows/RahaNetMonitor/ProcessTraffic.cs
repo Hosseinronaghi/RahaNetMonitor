@@ -1,0 +1,153 @@
+using Microsoft.Diagnostics.Tracing.Parsers;
+using Microsoft.Diagnostics.Tracing.Session;
+using System.Diagnostics;
+using System.Net;
+using System.Text.Json;
+
+namespace RahaNetMonitor;
+
+// Kernel events are opt-in. Never capture payloads. Only aggregate bytes persist.
+internal sealed record ProcessUsage(string Program,int Pid,long Started,string Protocol,string Scope,long Rx,long Tx);
+internal sealed class ProcessTraffic : IDisposable {
+    readonly object gate=new();
+    readonly string folder;
+    TraceEventSession? active;
+    readonly Dictionary<int,(string name,long start,long seen)> identities=new();
+    readonly Dictionary<(DateTime day,int pid,long start,string protocol,string scope),ProcessUsage> buckets=new();
+    DateTime last=DateTime.UtcNow;
+    bool stopping;
+    volatile string status="پایش برنامه‌ها متوقف است";
+    public string Status=>status;
+    public ProcessTraffic(string root) {folder=Path.Combine(root,"processes");Directory.CreateDirectory(folder); foreach(var file in Directory.EnumerateFiles(folder,"????-??-??.jsonl")) if(File.GetLastWriteTimeUtc(file)<DateTime.UtcNow.AddDays(-30))File.Delete(file);}
+    internal static string NetworkScope(IPAddress ip) {
+        if(ip.IsIPv4MappedToIPv6)ip=ip.MapToIPv4();
+        var b=ip.GetAddressBytes();
+        if(IPAddress.IsLoopback(ip))return "Loopback";
+        if(b.Length==16)return ip.IsIPv6LinkLocal || ip.IsIPv6Multicast || (b[0]&254)==252 || ip.Equals(IPAddress.IPv6Any) ? "LAN / special" : "Other IPv6";
+        return b[0]==10 || b[0]==0 || b[0]>=224 || (b[0]==172 && b[1]>=16 && b[1]<=31) ||
+            (b[0]==192 && b[1]==168) || (b[0]==169 && b[1]==254) || (b[0]==100 && b[1]>=64 && b[1]<128) ? "LAN / special":"Other IPv4";
+    }
+    void Record(DateTime at,int pid,int bytes,bool send,IPAddress peer,string protocol) {
+        if(bytes<=0)return;
+        var now=Environment.TickCount64;
+        if(!identities.TryGetValue(pid,out var id) || now-id.seen>2500) {
+            id=($"PID {pid}",0,now);
+            try {
+                using var process=Process.GetProcessById(pid);
+                long started=process.StartTime.ToUniversalTime().Ticks;
+                if(started<=at.ToUniversalTime().Ticks) id=(process.ProcessName,started,now);
+            } catch(Exception ex) when(ex is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception or NotSupportedException) {}
+            if(identities.Count>8192)identities.Clear();
+            identities[pid]=id;
+        }
+        var scope=NetworkScope(peer);
+        var key=(at.ToLocalTime().Date,pid,id.start,protocol,scope);
+        lock(gate) {
+            if(stopping)return;
+            if(!buckets.TryGetValue(key,out var item))item=new(id.name,pid,id.start,protocol,scope,0,0);
+            buckets[key]=item with { Rx=item.Rx+(send?0:bytes),Tx=item.Tx+(send?bytes:0) };
+            if((DateTime.UtcNow-last).TotalSeconds>=15 || buckets.Count>4096)Flush();
+        }
+    }
+    public void Capture() {
+        try {
+            if(TraceEventSession.IsElevated()!=true){status="برای ETW برنامه را با دسترسی مدیر اجرا کنید. آمار کارت شبکه فعال است.";return;}
+            using var session=new TraceEventSession("RahaNetwork-"+Guid.NewGuid().ToString("N")){StopOnDispose=true};
+            lock(gate) {
+                if(stopping)return;
+                active=session;
+                session.EnableKernelProvider(KernelTraceEventParser.Keywords.NetworkTCPIP);
+            }
+            var kernel=session.Source.Kernel;
+            kernel.TcpIpSend+=d=>Record(d.TimeStamp,d.ProcessID,d.size,true,d.daddr,"TCP");
+            kernel.TcpIpRecv+=d=>Record(d.TimeStamp,d.ProcessID,d.size,false,d.saddr,"TCP");
+            kernel.TcpIpSendIPV6+=d=>Record(d.TimeStamp,d.ProcessID,d.size,true,d.daddr,"TCP");
+            kernel.TcpIpRecvIPV6+=d=>Record(d.TimeStamp,d.ProcessID,d.size,false,d.saddr,"TCP");
+            kernel.UdpIpSend+=d=>Record(d.TimeStamp,d.ProcessID,d.size,true,d.daddr,"UDP");
+            kernel.UdpIpRecv+=d=>Record(d.TimeStamp,d.ProcessID,d.size,false,d.saddr,"UDP");
+            kernel.UdpIpSendIPV6+=d=>Record(d.TimeStamp,d.ProcessID,d.size,true,d.daddr,"UDP");
+            kernel.UdpIpRecvIPV6+=d=>Record(d.TimeStamp,d.ProcessID,d.size,false,d.saddr,"UDP");
+            status="پایش ETW فعال است • فقط زمان اجرای پایش";
+            session.Source.Process();
+            status="پایش متوقف شد";
+        } catch(Exception ex){status="ثبت در دسترس نیست • "+ex.Message;}
+        finally {lock(gate){active=null;try{Flush();}catch(Exception ex){status=ex.Message;}}}
+    }
+    string FileFor(DateTime day)=>Path.Combine(folder,day.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)+".jsonl");
+    void Flush() {
+        foreach(var group in buckets.GroupBy(k=>k.Key.day).ToArray()) {
+            File.AppendAllText(FileFor(group.Key),JsonSerializer.Serialize(group.Select(k=>k.Value).ToArray())+Environment.NewLine);
+            foreach(var pair in group)buckets.Remove(pair.Key);
+        }
+        last=DateTime.UtcNow;
+    }
+    public List<ProcessUsage> Read(DateTime day) {
+        List<ProcessUsage> items;
+        lock(gate) {
+            items=buckets.Where(p=>p.Key.day==day.Date).Select(p=>p.Value).ToList();
+            if(File.Exists(FileFor(day)))
+                foreach(var line in File.ReadLines(FileFor(day))) {
+                    try {items.AddRange(JsonSerializer.Deserialize<ProcessUsage[]>(line)??Array.Empty<ProcessUsage>());}
+                    catch(JsonException){status="بخشی از تاریخچه خوانده نشد";}
+                }
+            if(active!=null)try{status="پایش ETW فعال • رویداد ازدست‌رفته "+active.EventsLost;}catch(InvalidOperationException){}
+        }
+        return items.GroupBy(p=>(p.Program,p.Pid,p.Started,p.Protocol,p.Scope))
+            .Select(g=>g.First() with{Rx=g.Sum(p=>p.Rx),Tx=g.Sum(p=>p.Tx)})
+            .OrderByDescending(p=>p.Rx+p.Tx).ToList();
+    }
+    public void Dispose() {
+        TraceEventSession? session;
+        lock(gate){stopping=true;session=active;}
+        try{session?.Stop();}catch(Exception ex){status=ex.Message;}
+        lock(gate){try{Flush();}catch(Exception ex){status=ex.Message;}}
+    }
+}
+internal sealed partial class Dashboard {
+    ProcessTraffic? traffic;
+    void AddProcessPage() {
+        var panel=new Panel();
+        var table=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,RowHeadersVisible=false,AllowUserToAddRows=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill};
+        foreach(var c in new[]{"پردازش","PID","پروتکل","محدوده","دریافت","ارسال"}) table.Columns.Add(c,c);
+        var day=new DateTimePicker{Format=DateTimePickerFormat.Short,Width=140};
+        var filter=new TextBox{PlaceholderText="نام یا PID",Width=135};
+        var info=new Label{Dock=DockStyle.Bottom,Height=76};
+        var records=new List<ProcessUsage>();
+        void Render(){
+            table.Rows.Clear();
+            foreach(var p in records.Where(p=>p.Program.Contains(filter.Text,StringComparison.OrdinalIgnoreCase)||p.Pid.ToString().Contains(filter.Text))){
+                int ix=table.Rows.Add(p.Program,p.Pid,p.Protocol,p.Scope,Format(p.Rx),Format(p.Tx));
+                if(p.Started>0)table.Rows[ix].Cells[0].ToolTipText=new DateTime(p.Started,DateTimeKind.Utc).ToLocalTime().ToString();
+            }
+        }
+        bool loading=false;
+        async void RefreshRows(){
+            if(loading||IsDisposed||!panel.Visible)return;
+            loading=true;
+            try {
+                var date=day.Value.Date;
+                var source=traffic??=new ProcessTraffic(_history.Folder);
+                records=await Task.Run(()=>source.Read(date));
+                if(IsDisposed)return;
+                info.Text=source.Status+"\nهر ردیف مربوط به یک نمونهٔ پردازش و پروتکل است. Other الزاماً اینترنت عمومی نیست.";
+                Render();
+            } catch(Exception e){if(!IsDisposed)info.Text=e.Message;}finally{loading=false;}
+        }
+        Task? running=null;
+        var start=ActionButton("شروع پایش",(_,_)=>{
+            if(running?.IsCompleted==false)return;
+            try {traffic?.Dispose();traffic=new ProcessTraffic(_history.Folder);running=Task.Run(traffic.Capture);info.Text="در حال شروع…";}
+            catch(Exception e){info.Text=e.Message;}
+        });
+        var stop=ActionButton("توقف",(_,_)=>{traffic?.Dispose();RefreshRows();});
+        var timer=new System.Windows.Forms.Timer{Interval=4000};
+        timer.Tick+=(_,_)=>RefreshRows();
+        panel.VisibleChanged+=(_,_)=>{timer.Enabled=panel.Visible;if(panel.Visible)RefreshRows();};
+        day.ValueChanged+=(_,_)=>RefreshRows(); filter.TextChanged+=(_,_)=>Render();
+        panel.Controls.Add(table);panel.Controls.Add(info);
+        panel.Controls.Add(Actions(start,stop,day,filter,ActionButton("بازخوانی",(_,_)=>RefreshRows())));
+        panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=66,Text="مصرف برنامه‌ها   /   TCP و UDP • آزمایشی\nبا شروع پایش، نام و شناسهٔ پردازش و حجم ترافیک تا ۳۰ روز روی دستگاه ذخیره می‌شود."});
+        AddPage("برنامه‌ها",panel);
+        FormClosed+=(_,_)=>{timer.Dispose();traffic?.Dispose();};
+    }
+}

@@ -74,6 +74,11 @@ class SampleWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
                 history.reconcile(stats, report.capturedAt)
                 val capture = history.capture(report.apps, report.capturedAt)
                 if (!capture.saved) return@use
+                val budget = applicationContext.getSharedPreferences("raha_budget",Context.MODE_PRIVATE).getInt("daily",0)
+                if (budget>0 && report.apps.sumOf { it.rx+it.tx } >= budget*1024L*1024L &&
+                    AlertThrottle.shouldNotify(applicationContext,Int.MAX_VALUE)) {
+                    BackgroundMonitor.alert(applicationContext,"سقف مصرف امروز","مصرف ثبت‌شده به $budget مبی‌بایت رسید.",Int.MAX_VALUE)
+                }
                 val changes = capture.changes.orEmpty()
                 val threshold = BackgroundMonitor.thresholdMiB(applicationContext).toLong() * 1024 * 1024
                 val canNotify = Build.VERSION.SDK_INT < 33 ||

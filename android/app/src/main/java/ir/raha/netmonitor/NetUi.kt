@@ -79,7 +79,7 @@ private enum class Section(val label: String) {
     Overview("خانه"), Apps("برنامه‌ها"), Alerts("امنیت"), History("گزارش"), Settings("تنظیمات")
 }
 
-private fun humanBytes(value: Long): String {
+internal fun humanBytes(value: Long): String {
     var amount = value.toDouble().coerceAtLeast(0.0)
     val suffixes = arrayOf("بایت","کیبی‌بایت","مبی‌بایت","گیبی‌بایت","تبی‌بایت")
     var index = 0
@@ -88,7 +88,7 @@ private fun humanBytes(value: Long): String {
 }
 
 @Composable
-private fun SurfacePanel(
+internal fun SurfacePanel(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -334,6 +334,7 @@ private fun OverviewScreen(
                 Text("${state.anomalies.size} افزایش مصرف برای بررسی".fa())
             }
         }
+        item { BudgetPanel(state) }
         item { UsageTrend(state.history) }
         item { SectionCaption("بیشترین مصرف‌کننده‌ها", "بر اساس آمار UIDهای گزارش‌شده توسط اندروید") }
         if (apps.isEmpty()) {
@@ -428,6 +429,7 @@ private fun HistoryScreen(state: MonitorUiState, onExport: (Long?) -> Unit, pad:
                 }
             }
         }
+        item { ReportRange(state.dailyReports,selected) }
         item { SectionCaption("مصرف روزانه به تفکیک برنامه", "روز را انتخاب کن؛ هر UID فقط یک‌بار و با آخرین برداشت معتبر همان روز حساب می‌شود.") }
         item {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -600,7 +602,7 @@ private fun SettingsScreen(
         }
         item {
             SurfacePanel {
-                SectionCaption("آستانهٔ هشدار", "بیشترین افزایش مصرف یک UID از برداشت قبلی")
+                SectionCaption("آستانهٔ هشدار", "افزایش هر منبع از ثبت قبلی")
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf(100, 500, 1000).forEach { number ->
                         FilterChip(selected = state.thresholdMiB == number,
@@ -627,7 +629,7 @@ private fun SettingsScreen(
                 Text("اطلاعات ثبت‌شده در حافظهٔ محلی دستگاه می‌مانند. برنامه از VPN محلی استفاده نمی‌کند و ترافیک رمزنگاری‌شده یا مقصد هر اتصال را نمی‌خواند.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("نسخهٔ ۰.۸.۰ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی",
+                Text("نسخهٔ ۰.۹.۰ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
