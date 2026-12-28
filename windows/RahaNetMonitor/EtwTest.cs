@@ -10,7 +10,8 @@ internal static class EtwTest {
         try{
             for(int i=0;i<100 && !capture.Ready && !task.IsCompleted;i++)Thread.Sleep(100);
             if (!capture.Ready)throw new InvalidOperationException(capture.Status);
-            Thread.Sleep(500);
+            int delay=int.Parse(Environment.GetEnvironmentVariable("DELAY_MS") ?? "500");
+            Thread.Sleep(delay);
             using var listener=new TcpListener(IPAddress.Loopback,0);
             listener.Start();
             using var writer=new TcpClient();
@@ -25,11 +26,14 @@ internal static class EtwTest {
                 send.Send(block,512,(IPEndPoint)udp.Client.LocalEndPoint!);
                 IPEndPoint? peer=null;udp.Receive(ref peer);Thread.Sleep(100);
             }
-            Thread.Sleep(2000);
+            foreach(int ms in new[]{0,500,1500,4000,4000}) {
+            Thread.Sleep(ms);
             var totals=capture.Read(DateTime.Today).Where(x=>x.Pid==Environment.ProcessId && x.Scope=="Loopback").ToList();
             var tcp=totals.Where(x=>x.Protocol=="TCP").Sum(x=>x.Tx);
             var udpBytes=totals.Where(x=>x.Protocol=="UDP").Sum(x=>x.Tx);
-            using var output=new StreamWriter(new FileStream(result,FileMode.CreateNew,FileAccess.Write)); output.Write($"Local-only ETW probe. TCP sent bytes observed {tcp}, UDP sent bytes observed {udpBytes}. {capture.Status}");
+            File.AppendAllText(result,$"start={delay}, additional={ms} TCP={tcp} UDP={udpBytes}. {capture.Status}"+Environment.NewLine);
+            if(tcp==204800 && udpBytes==25600)break;
+            }
         } finally {capture.Dispose();task.Wait(3000);if(Directory.Exists(root))Directory.Delete(root,true);}
     }
 }
