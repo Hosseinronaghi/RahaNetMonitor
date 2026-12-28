@@ -19,30 +19,30 @@ internal static class SecurityMonitor {
             bool? Flag(string key)=>Value(key).ToLowerInvariant() switch {"true" or "1"=>true,"false" or "0"=>false,_=>null};
             void Protection(string key,string title){
                 var enabled=Flag(key);
-                list.Add(new(enabled==true?"اطلاع":enabled==false?"بررسی":"محدودیت",title,
-                    enabled==true?"فعال":enabled==false?"غیرفعال":"وضعیت قابل خواندن نیست",
-                    enabled==true?"این وضعیت تضمین سلامت همهٔ برنامه‌ها نیست.":"وضعیت را در Windows Security و آنتی‌ویروس نصب‌شده بررسی کنید."));
+                list.Add(new(enabled==true?Ui.T("اطلاع", "Info"):enabled==false?Ui.T("بررسی", "Review"):Ui.T("محدودیت", "Unavailable"),title,
+                    enabled==true?Ui.T("فعال", "Enabled"):enabled==false?Ui.T("غیرفعال", "Disabled"):Ui.T("وضعیت قابل خواندن نیست", "Status unavailable"),
+                    enabled==true?Ui.T("این وضعیت تضمین سلامت همهٔ برنامه‌ها نیست.", "Does not guarantee that every app is safe."):Ui.T("وضعیت را در Windows Security و آنتی‌ویروس نصب‌شده بررسی کنید.", "Review Windows Security and your antivirus settings.")));
             }
             switch(name){
                 case "Defender":
-                    Protection("AntivirusEnabled","Defender"); Protection("RealTimeProtectionEnabled","حفاظت لحظه‌ای");
+                    Protection("AntivirusEnabled","Defender"); Protection("RealTimeProtectionEnabled",Ui.T("حفاظت لحظه‌ای", "Real-time protection"));
                     if(int.TryParse(Value("AntivirusSignatureAge"),out int age)&&age>7)
-                        list.Add(new("بررسی","بانک تهدیدها",$"{age} روز از آخرین به‌روزرسانی گذشته است","به‌روزرسانی‌های امنیتی را بررسی کنید."));
+                        list.Add(new(Ui.T("بررسی", "Review"),Ui.T("بانک تهدیدها", "Threat definitions"),Ui.T($"{age} روز از آخرین به‌روزرسانی گذشته است", $"Last updated {age} days ago"),Ui.T("به‌روزرسانی‌های امنیتی را بررسی کنید.", "Check for security updates.")));
                     break;
                 case "Firewall":Protection("Enabled","Firewall / "+Value("Name"));break;
                 case "Threats":
                     bool? active=Flag("IsActive");
-                    list.Add(new(active==true?"تهدید فعال":active==false?"سابقه":"بررسی","Defender • "+Value("ThreatName"),
-                        active==true?"Defender تهدید فعال گزارش کرده":active==false?"تشخیص قبلی، اکنون فعال گزارش نشده":"وضعیت فعلی قابل خواندن نیست",
-                        "سوابق و اقدام پیشنهادی را در Protection history بررسی کنید."));break;
+                    list.Add(new(active==true?Ui.T("تهدید فعال", "Active threat"):active==false?Ui.T("سابقه", "History"):Ui.T("بررسی", "Review"),"Defender • "+Value("ThreatName"),
+                        active==true?Ui.T("Defender تهدید فعال گزارش کرده", "Defender reported an active threat"):active==false?Ui.T("تشخیص قبلی، اکنون فعال گزارش نشده", "Past detection, currently inactive"):Ui.T("وضعیت فعلی قابل خواندن نیست", "Current state unavailable"),
+                        Ui.T("سوابق و اقدام پیشنهادی را در Protection history بررسی کنید.", "Review actions in Protection history.")));break;
                 case "Proxy":
                     if(Flag("ProxyEnable")==true || Value("AutoConfigURL").Length>0)
-                        list.Add(new("اطلاع","پروکسی کاربر","پروکسی یا تنظیم خودکار فعال است","اگر انتظارش را ندارید تنظیمات شبکه را بررسی کنید."));
-                    else list.Add(new("اطلاع","پروکسی کاربر","پروکسی دستی یا اسکریپت ثبت نشد","ممکن است تنظیم شبکه توسط سازمان انجام شود."));
+                        list.Add(new(Ui.T("اطلاع", "Info"),Ui.T("پروکسی کاربر", "User proxy"),Ui.T("پروکسی یا تنظیم خودکار فعال است", "Proxy or configuration script enabled"),Ui.T("اگر انتظارش را ندارید تنظیمات شبکه را بررسی کنید.", "Review network settings if unexpected.")));
+                    else list.Add(new(Ui.T("اطلاع", "Info"),Ui.T("پروکسی کاربر", "User proxy"),Ui.T("پروکسی دستی یا اسکریپت ثبت نشد", "No manual proxy or script reported"),Ui.T("ممکن است تنظیم شبکه توسط سازمان انجام شود.", "Your organization may manage network settings.")));
                     break;
             }
         }
-        if(list.Count==0)list.Add(name=="Threats" ? new("اطلاع","Defender","در پاسخ دریافتی تشخیصی وجود ندارد","این بررسی جای اسکن دستگاه را نمی‌گیرد.") : new("محدودیت",name,"بدون پاسخ","سرویس و مجوزها را بررسی کنید."));
+        if(list.Count==0)list.Add(name=="Threats" ? new(Ui.T("اطلاع", "Info"),"Defender",Ui.T("در پاسخ دریافتی تشخیصی وجود ندارد", "No detections returned"),Ui.T("این بررسی جای اسکن دستگاه را نمی‌گیرد.", "This check does not replace a scan.")) : new(Ui.T("محدودیت", "Unavailable"),name,Ui.T("بدون پاسخ", "No response"),Ui.T("سرویس و مجوزها را بررسی کنید.", "Review service status and permissions.")));
         return list;
     }
     static async Task<List<SecurityFinding>> Probe(string name,string query,CancellationToken cancellation){
@@ -62,13 +62,13 @@ internal static class SecurityMonitor {
             if(p.ExitCode!=0)throw new InvalidOperationException();
             return Interpret(name,await output);
         }catch(Exception e)when(!cancellation.IsCancellationRequested){
-            return [new("محدودیت",name,"خواندن وضعیت انجام نشد • "+e.GetType().Name,"دسترسی و سرویس مربوط را بررسی کنید.")];
+            return [new(Ui.T("محدودیت", "Unavailable"),name,Ui.T("خواندن وضعیت انجام نشد • ", "Unable to query • ")+e.GetType().Name,Ui.T("دسترسی و سرویس مربوط را بررسی کنید.", "Review service status and access."))];
         }
     }
     public static async Task<List<SecurityFinding>> ReadAsync(CancellationToken token){
         var data=new List<SecurityFinding>();
         foreach(var check in sources){token.ThrowIfCancellationRequested(); data.AddRange(await Probe(check.Name,check.Script,token));}
-        return data.OrderBy(f=>f.Severity switch{"تهدید فعال"=>0,"بررسی"=>1,"محدودیت"=>2,_=>3}).ToList();
+        return data.OrderBy(f=>f.Severity==Ui.T("تهدید فعال", "Active threat")?0:f.Severity==Ui.T("بررسی", "Review")?1:f.Severity==Ui.T("محدودیت", "Unavailable")?2:3).ToList();
     }
 }
 internal sealed partial class Dashboard {
@@ -77,29 +77,29 @@ internal sealed partial class Dashboard {
         var table=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,RowHeadersVisible=false,AllowUserToAddRows=false,
             AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.AllCells,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill};
         table.DefaultCellStyle.WrapMode=DataGridViewTriState.True;
-        foreach(var title in new[]{"اهمیت","منبع","شواهد","پیشنهاد"}) table.Columns.Add(title,title);
+        foreach(var title in new[]{Ui.T("اهمیت", "Priority"),Ui.T("منبع", "Source"),Ui.T("شواهد", "Evidence"),Ui.T("پیشنهاد", "Advice")}) table.Columns.Add(title,title);
         table.Columns[0].FillWeight=60;table.Columns[3].FillWeight=150;
-        var status=new Label{Dock=DockStyle.Bottom,Height=64,Text="بررسی دستی و محلی است. برخی سرویس‌ها ممکن است پاسخ ندهند."};
+        var status=new Label{Dock=DockStyle.Bottom,Height=64,Text=Ui.T("بررسی دستی و محلی است. برخی سرویس‌ها ممکن است پاسخ ندهند.", "Manual local check. Providers may be unavailable.")};
         var cancel=new CancellationTokenSource();
         FormClosed+=(_,_)=>cancel.Cancel();
-        var check=ActionButton("بررسی وضعیت",async(sender,_)=>{
-            var button=(Button)sender!;button.Enabled=false;status.Text="در حال خواندن اطلاعات امنیتی…";table.Rows.Clear();
+        var check=ActionButton(Ui.T("بررسی وضعیت", "Check status"),async(sender,_)=>{
+            var button=(Button)sender!;button.Enabled=false;status.Text=Ui.T("در حال خواندن اطلاعات امنیتی…", "Reading security information…");table.Rows.Clear();
             try{
                 var findings=await SecurityMonitor.ReadAsync(cancel.Token);
                 try {
                     var root=_history.Folder; var source=traffic??=new ProcessTraffic(root);
                     var other=await Task.Run(()=>{var today=DateTime.Today;var extra=Signals.Changes(Enumerable.Range(0,8).Select(i=>source.Read(today.AddDays(-i))).ToArray());extra.Add(Signals.Dns(root));return extra;});
                     findings.AddRange(other);
-                } catch(Exception e){findings.Add(new("محدودیت","داده‌های محلی",e.Message,"مجوز خواندن تاریخچه را بررسی کنید."));}
+                } catch(Exception e){findings.Add(new(Ui.T("محدودیت", "Unavailable"),Ui.T("داده‌های محلی", "Local data"),e.Message,Ui.T("مجوز خواندن تاریخچه را بررسی کنید.", "Check access to usage history.")));}
                 if(IsDisposed)return;
                 foreach(var f in findings)table.Rows.Add(f.Severity,f.Source,f.Evidence,f.Advice);
-                status.Text=$"آخرین بررسی {DateTime.Now:g}   •   نتیجه برای هر منبع مستقل است.";
+                status.Text=Ui.T($"آخرین بررسی {DateTime.Now:g}   •   نتیجه برای هر منبع مستقل است.", $"Last checked {DateTime.Now:g}   •   Each source is queried separately.");
             }catch(OperationCanceledException){}finally{if(!IsDisposed)button.Enabled=true;}
         });
         pane.Controls.Add(table);pane.Controls.Add(status);
         pane.Controls.Add(Actions(check,ActionButton("Windows Security",(_,_)=>{
             try{Process.Start(new ProcessStartInfo("windowsdefender:"){UseShellExecute=true});}catch(Exception e){status.Text=e.Message;}
         })));
-        AddPage("مرکز امنیت",pane);
+        AddPage(Ui.T("مرکز امنیت", "Security"),pane);
     }
 }

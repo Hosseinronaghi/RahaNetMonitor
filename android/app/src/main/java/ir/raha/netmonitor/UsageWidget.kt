@@ -28,7 +28,7 @@ class UsageWidget:AppWidgetProvider() {
             val stamp=prefs.getLong("time",0)
             if(stamp>0){
                 val date=DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(stamp))
-                view.setTextViewText(R.id.widget_time,"رها • آخرین ثبت $date")
+                view.setTextViewText(R.id.widget_time,tr("رها • آخرین ثبت $date", "Raha • last reading $date"))
                 view.setTextViewText(R.id.widget_bytes,"↓ "+humanBytes(prefs.getLong("rx",0))+"    ↑ "+humanBytes(prefs.getLong("tx",0)))
             }
             view.setOnClickPendingIntent(R.id.widget_open,PendingIntent.getActivity(context,1,Intent(context,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))

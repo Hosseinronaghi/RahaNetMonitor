@@ -38,8 +38,8 @@ class MainActivity : ComponentActivity() {
                     withContext(Dispatchers.IO){
                         requireNotNull(contentResolver.openOutputStream(uri)).bufferedWriter().use{SnapshotBackup.write(history.readableDatabase,it)}
                     }
-                    Toast.makeText(this@MainActivity,"پشتیبان تاریخچه ذخیره شد",Toast.LENGTH_SHORT).show()
-                } catch(e:Exception){Toast.makeText(this@MainActivity,"ذخیره ناموفق بود",Toast.LENGTH_LONG).show()}
+                    Toast.makeText(this@MainActivity,tr("پشتیبان تاریخچه ذخیره شد", "Usage history backed up"),Toast.LENGTH_SHORT).show()
+                } catch(e:Exception){Toast.makeText(this@MainActivity,tr("ذخیره ناموفق بود", "Could not save"),Toast.LENGTH_LONG).show()}
             }
         }
         val restore=registerForActivityResult(ActivityResultContracts.OpenDocument()){ pendingRestore=it }
@@ -52,11 +52,11 @@ class MainActivity : ComponentActivity() {
                         contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { writer ->
                             writer.write("\uFEFF")
                             history.exportCsv(writer, exportDay)
-                        } ?: throw java.io.IOException("فایل انتخاب‌شده قابل نوشتن نیست.")
+                        } ?: throw java.io.IOException(tr("فایل انتخاب‌شده قابل نوشتن نیست.", "Cannot write to the selected file."))
                     }
-                    Toast.makeText(this@MainActivity, "گزارش ذخیره شد.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, tr("گزارش ذخیره شد.", "Report saved."), Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
-                    Toast.makeText(this@MainActivity, "خطای خروجی: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, tr("خطای خروجی: ${e.localizedMessage}", "Export failed · ${e.localizedMessage}"), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
                         // Clear any stale screen values when an OS permission is revoked mid-fetch.
                         currentReport = null
                         changes = null
-                        lastError = e.localizedMessage ?: "دریافت آمار از اندروید ناموفق بود."
+                        lastError = e.localizedMessage ?: tr("دریافت آمار از اندروید ناموفق بود.", "Could not read the Android counters.")
                     } finally {
                         loading = false
                     }
@@ -148,15 +148,15 @@ class MainActivity : ComponentActivity() {
                         dailyReports = saved.third.first
                         unusual = saved.third.second
                     } catch (e: Exception) {
-                        lastError = "خواندن تاریخچه ناموفق بود: ${e.localizedMessage}"
+                        lastError = tr("خواندن تاریخچه ناموفق بود: ${e.localizedMessage}", "Could not read history · ${e.localizedMessage}")
                     }
                 }
             }
 
             pendingRestore?.let { uri ->
                 androidx.compose.material3.AlertDialog(onDismissRequest={pendingRestore=null},
-                    title={androidx.compose.material3.Text("بازیابی تاریخچه؟")},
-                    text={androidx.compose.material3.Text("فقط فایل خودتان را انتخاب کنید. ردیف‌های جدید ۳۰ روز اخیر افزوده می‌شوند و اطلاعات موجود باقی می‌مانند.")},
+                    title={androidx.compose.material3.Text(tr("بازیابی تاریخچه؟", "Restore usage history?"))},
+                    text={androidx.compose.material3.Text(tr("فقط فایل خودتان را انتخاب کنید. ردیف‌های جدید ۳۰ روز اخیر افزوده می‌شوند و اطلاعات موجود باقی می‌مانند.", "Use only your own backup. New entries from the last 30 days will be added without replacing existing entries."))},
                     confirmButton={androidx.compose.material3.TextButton(onClick={
                         pendingRestore=null
                         lifecycleScope.launch {
@@ -165,12 +165,12 @@ class MainActivity : ComponentActivity() {
                                     require((contentResolver.openAssetFileDescriptor(uri,"r")?.use{it.length}?:-1L)<=100000000)
                                     requireNotNull(contentResolver.openInputStream(uri)).bufferedReader().use{SnapshotBackup.read(history.writableDatabase,it)}
                                 }
-                                Toast.makeText(this@MainActivity,"$count ردیف بازیابی شد",Toast.LENGTH_LONG).show()
+                                Toast.makeText(this@MainActivity,tr("$count ردیف بازیابی شد", "Restored $count records"),Toast.LENGTH_LONG).show()
                                 resumeCount++
-                            } catch(e:Exception){Toast.makeText(this@MainActivity,"بازیابی انجام نشد. فایل را بررسی کنید.",Toast.LENGTH_LONG).show()}
+                            } catch(e:Exception){Toast.makeText(this@MainActivity,tr("بازیابی انجام نشد. فایل را بررسی کنید.", "Restore failed. Check the file."),Toast.LENGTH_LONG).show()}
                         }
-                    }){androidx.compose.material3.Text("بازیابی")}},
-                    dismissButton={androidx.compose.material3.TextButton(onClick={pendingRestore=null}){androidx.compose.material3.Text("انصراف")}})
+                    }){androidx.compose.material3.Text(tr("بازیابی", "Restore"))}},
+                    dismissButton={androidx.compose.material3.TextButton(onClick={pendingRestore=null}){androidx.compose.material3.Text(tr("انصراف", "Cancel"))}})
             }
             RahaMonitorApp(
                 onBackup={backup.launch("raha-history.rnh")},
@@ -195,13 +195,13 @@ class MainActivity : ComponentActivity() {
                     try {
                         startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                     } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(this, "بخش دسترسی به آمار در تنظیمات یافت نشد.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, tr("بخش دسترسی به آمار در تنظیمات یافت نشد.", "Usage access settings are unavailable."), Toast.LENGTH_LONG).show()
                     }
                 },
                 onExport = { day -> exportDay = day; filePicker.launch(if(day == null) "raha-snapshots.csv" else "raha-daily-$day.csv") },
                 onBackground = { enabled ->
                     if (enabled && !permission) {
-                        Toast.makeText(this, "برای پایش پس‌زمینه مجوز آمار مصرف لازم است.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, tr("برای پایش پس‌زمینه مجوز آمار مصرف لازم است.", "Usage access is required for background monitoring."), Toast.LENGTH_SHORT).show()
                     } else {
                         try {
                             BackgroundMonitor.configure(applicationContext, enabled)
@@ -211,7 +211,7 @@ class MainActivity : ComponentActivity() {
                                 notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
                         } catch (e: Exception) {
-                            Toast.makeText(this, "تغییر وضعیت پایش ناموفق بود: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this, tr("تغییر وضعیت پایش ناموفق بود: ${e.localizedMessage}", "Cannot update monitoring · ${e.localizedMessage}"), Toast.LENGTH_LONG).show()
                         }
                     }
                 },
@@ -228,7 +228,7 @@ class MainActivity : ComponentActivity() {
                         BackgroundMonitor.setInterval(applicationContext, minutes)
                         intervalMinutes = minutes
                     } catch (e: Exception) {
-                        Toast.makeText(this, "ثبت بازهٔ جدید ناموفق بود: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, tr("ثبت بازهٔ جدید ناموفق بود: ${e.localizedMessage}", "Cannot change interval · ${e.localizedMessage}"), Toast.LENGTH_LONG).show()
                     }
                 }
             )

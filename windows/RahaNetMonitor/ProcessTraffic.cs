@@ -16,8 +16,9 @@ internal sealed class ProcessTraffic : IDisposable {
     readonly Dictionary<(DateTime day,int pid,long start,string protocol,string scope),ProcessUsage> buckets=new();
     DateTime last=DateTime.UtcNow;
     bool stopping;
-    volatile string status="پایش برنامه‌ها متوقف است";
+    volatile string status=Ui.T("پایش برنامه‌ها متوقف است", "App monitor stopped");
     public string Status=>status;
+    public volatile bool Ready;
     public ProcessTraffic(string root) {folder=Path.Combine(root,"processes");Directory.CreateDirectory(folder); foreach(var file in Directory.EnumerateFiles(folder,"????-??-??.jsonl")) if(File.GetLastWriteTimeUtc(file)<DateTime.UtcNow.AddDays(-30))File.Delete(file);}
     internal static string NetworkScope(IPAddress ip) {
         if(ip.IsIPv4MappedToIPv6)ip=ip.MapToIPv4();
@@ -51,7 +52,7 @@ internal sealed class ProcessTraffic : IDisposable {
     }
     public void Capture() {
         try {
-            if(TraceEventSession.IsElevated()!=true){status="برای ETW برنامه را با دسترسی مدیر اجرا کنید. آمار کارت شبکه فعال است.";return;}
+            if(TraceEventSession.IsElevated()!=true){status=Ui.T("برای ETW برنامه را با دسترسی مدیر اجرا کنید. آمار کارت شبکه فعال است.", "Administrator rights required for ETW. Adapter statistics are available.");return;}
             using var session=new TraceEventSession("RahaNetwork-"+Guid.NewGuid().ToString("N")){StopOnDispose=true};
             lock(gate) {
                 if(stopping)return;
@@ -67,10 +68,11 @@ internal sealed class ProcessTraffic : IDisposable {
             kernel.UdpIpRecv+=d=>Record(d.TimeStamp,d.ProcessID,d.size,false,d.saddr,"UDP");
             kernel.UdpIpSendIPV6+=d=>Record(d.TimeStamp,d.ProcessID,d.size,true,d.daddr,"UDP");
             kernel.UdpIpRecvIPV6+=d=>Record(d.TimeStamp,d.ProcessID,d.size,false,d.saddr,"UDP");
-            status="پایش ETW فعال است • فقط زمان اجرای پایش";
+            status=Ui.T("پایش ETW فعال است • فقط زمان اجرای پایش", "ETW active • only while running");
+            Ready=true;
             session.Source.Process();
-            status="پایش متوقف شد";
-        } catch(Exception ex){status="ثبت در دسترس نیست • "+ex.Message;}
+            status=Ui.T("پایش متوقف شد", "Monitoring stopped");
+        } catch(Exception ex){status=Ui.T("ثبت در دسترس نیست • ", "Recording unavailable • ")+ex.Message;}
         finally {lock(gate){active=null;try{Flush();}catch(Exception ex){status=ex.Message;}}}
     }
     string FileFor(DateTime day)=>Path.Combine(folder,day.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)+".jsonl");
@@ -88,9 +90,9 @@ internal sealed class ProcessTraffic : IDisposable {
             if(File.Exists(FileFor(day)))
                 foreach(var line in File.ReadLines(FileFor(day))) {
                     try {items.AddRange(JsonSerializer.Deserialize<ProcessUsage[]>(line)??Array.Empty<ProcessUsage>());}
-                    catch(JsonException){status="بخشی از تاریخچه خوانده نشد";}
+                    catch(JsonException){status=Ui.T("بخشی از تاریخچه خوانده نشد", "Some history entries could not be read");}
                 }
-            if(active!=null)try{status="پایش ETW فعال • رویداد ازدست‌رفته "+active.EventsLost;}catch(InvalidOperationException){}
+            if(active!=null)try{status=Ui.T("پایش ETW فعال • رویداد ازدست‌رفته ", "ETW active • lost events ")+active.EventsLost;}catch(InvalidOperationException){}
         }
         return items.GroupBy(p=>(p.Program,p.Pid,p.Started,p.Protocol,p.Scope))
             .Select(g=>g.First() with{Rx=g.Sum(p=>p.Rx),Tx=g.Sum(p=>p.Tx)})
@@ -108,9 +110,9 @@ internal sealed partial class Dashboard {
     void AddProcessPage() {
         var panel=new Panel();
         var table=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,RowHeadersVisible=false,AllowUserToAddRows=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill};
-        foreach(var c in new[]{"پردازش","PID","پروتکل","محدوده","دریافت","ارسال"}) table.Columns.Add(c,c);
+        foreach(var c in new[]{Ui.T("پردازش", "Process"),"PID",Ui.T("پروتکل", "Protocol"),Ui.T("محدوده", "Scope"),Ui.T("دریافت", "Received"),Ui.T("ارسال", "Sent")}) table.Columns.Add(c,c);
         var day=new DateTimePicker{Format=DateTimePickerFormat.Short,Width=140};
-        var filter=new TextBox{PlaceholderText="نام یا PID",Width=135};
+        var filter=new TextBox{PlaceholderText=Ui.T("نام یا PID", "Name or PID"),Width=135};
         var info=new Label{Dock=DockStyle.Bottom,Height=76};
         var records=new List<ProcessUsage>();
         void Render(){
@@ -129,25 +131,25 @@ internal sealed partial class Dashboard {
                 var source=traffic??=new ProcessTraffic(_history.Folder);
                 records=await Task.Run(()=>source.Read(date));
                 if(IsDisposed)return;
-                info.Text=source.Status+"\nهر ردیف مربوط به یک نمونهٔ پردازش و پروتکل است. Other الزاماً اینترنت عمومی نیست.";
+                info.Text=source.Status+Ui.T("\nهر ردیف مربوط به یک نمونهٔ پردازش و پروتکل است. Other الزاماً اینترنت عمومی نیست.", "\nEach row represents one process instance and protocol. Other does not necessarily mean Internet traffic.");
                 Render();
             } catch(Exception e){if(!IsDisposed)info.Text=e.Message;}finally{loading=false;}
         }
         Task? running=null;
-        var start=ActionButton("شروع پایش",(_,_)=>{
+        var start=ActionButton(Ui.T("شروع پایش", "Start"),(_,_)=>{
             if(running?.IsCompleted==false)return;
-            try {traffic?.Dispose();traffic=new ProcessTraffic(_history.Folder);running=Task.Run(traffic.Capture);info.Text="در حال شروع…";}
+            try {traffic?.Dispose();traffic=new ProcessTraffic(_history.Folder);running=Task.Run(traffic.Capture);info.Text=Ui.T("در حال شروع…", "Starting…");}
             catch(Exception e){info.Text=e.Message;}
         });
-        var stop=ActionButton("توقف",(_,_)=>{traffic?.Dispose();RefreshRows();});
+        var stop=ActionButton(Ui.T("توقف", "Stop"),(_,_)=>{traffic?.Dispose();RefreshRows();});
         var timer=new System.Windows.Forms.Timer{Interval=4000};
         timer.Tick+=(_,_)=>RefreshRows();
         panel.VisibleChanged+=(_,_)=>{timer.Enabled=panel.Visible;if(panel.Visible)RefreshRows();};
         day.ValueChanged+=(_,_)=>RefreshRows(); filter.TextChanged+=(_,_)=>Render();
         panel.Controls.Add(table);panel.Controls.Add(info);
-        panel.Controls.Add(Actions(start,stop,day,filter,ActionButton("بازخوانی",(_,_)=>RefreshRows())));
-        panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=66,Text="مصرف برنامه‌ها   /   TCP و UDP • آزمایشی\nبا شروع پایش، نام و شناسهٔ پردازش و حجم ترافیک تا ۳۰ روز روی دستگاه ذخیره می‌شود."});
-        AddPage("برنامه‌ها",panel);
+        panel.Controls.Add(Actions(start,stop,day,filter,ActionButton(Ui.T("بازخوانی", "Refresh"),(_,_)=>RefreshRows())));
+        panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=66,Text=Ui.T("مصرف برنامه‌ها   /   TCP و UDP • آزمایشی\nبا شروع پایش، نام و شناسهٔ پردازش و حجم ترافیک تا ۳۰ روز روی دستگاه ذخیره می‌شود.", "App traffic • TCP and UDP • experimental\nProcess names, IDs and byte totals are stored locally for up to 30 days when enabled.")});
+        AddPage(Ui.T("برنامه‌ها", "Apps"),panel);
         FormClosed+=(_,_)=>{timer.Dispose();traffic?.Dispose();};
     }
 }

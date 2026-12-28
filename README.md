@@ -2,12 +2,12 @@
 
 # رها نت‌مانیتور | Raha Net Monitor
 
-**1.0.0-rc1** · نامزد انتشار برای Android و Windows x64. نتیجهٔ هر ساخت در [Actions](https://github.com/Hosseinronaghi/RahaNetMonitor/actions) قابل بررسی است.
+**1.0.0-rc2** · نامزد انتشار برای Android و Windows x64. نتیجهٔ هر ساخت در [Actions](https://github.com/Hosseinronaghi/RahaNetMonitor/actions) قابل بررسی است.
 
 ## دریافت و ارتقا
 
 - خروجی Android Preview با شناسهٔ `ir.raha.netmonitor.preview` کنار نسخهٔ قبلی نصب می‌شود. نسخهٔ قبلی را حذف نکنید. داده‌ها و مجوزها بین دو شناسه به‌طور خودکار منتقل نمی‌شوند. امضای Debug اجرای موقت CI برای انتشار دائمی تضمین نشده است.
-- شناسهٔ اصلی `ir.raha.netmonitor`، کد نسخهٔ ۱۵ و بانک `raha-traffic.db` حفظ شده‌اند. فقط فرایند [امضای تأییدشده](docs/UPGRADE.md) مجاز است خروجی را به عنوان به‌روزرسانی مستقیم معرفی کند.
+- شناسهٔ اصلی `ir.raha.netmonitor`، کد نسخهٔ ۱۶ و بانک `raha-traffic.db` حفظ شده‌اند. فقط فرایند [امضای تأییدشده](docs/UPGRADE.md) مجاز است خروجی را به عنوان به‌روزرسانی مستقیم معرفی کند.
 - ویندوز مستقل، همراه با runtime بسته‌بندی می‌شود. خروجی Lite به ‎.NET Desktop Runtime 8 x64 نیاز دارد. یک نسخه را در هر زمان اجرا کنید. هر دو مسیر قبلی داده‌های محلی را می‌خوانند. پیش از جایگزینی نسخهٔ قدیمی از پوشهٔ %LOCALAPPDATA%/RahaNetMonitor نسخهٔ پشتیبان بگیرید. امضای Authenticode به فایل‌ها افزوده نشده است.
 
 ## قابلیت‌های پیاده‌شده

@@ -24,7 +24,7 @@ internal sealed record Options(int Minutes=60, int Theme=0, bool HideOnMinimize=
 internal sealed partial class Dashboard {
     readonly NotifyIcon tray=new();
     readonly ComboBox span=new();
-    readonly Label report=NewLabel("برای دیدن مجموع و اوج سرعت، بازه را انتخاب کنید.",12,Color.Gray);
+    readonly Label report=NewLabel(Ui.T("برای دیدن مجموع و اوج سرعت، بازه را انتخاب کنید.", "Select a time range to view totals and peaks."),12,Color.Gray);
     readonly Panel main=new(){Dock=DockStyle.Fill, Padding=new(22)};
     readonly FlowLayoutPanel menu=new(){Dock=DockStyle.Right,Width=182,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new(9,22,9,8),AutoScroll=true};
     readonly List<Control> pages=new();
@@ -92,55 +92,59 @@ internal sealed partial class Dashboard {
     }
     void LayoutDashboard() {
         try { if(File.Exists(SettingsPath))options=JsonSerializer.Deserialize<Options>(File.ReadAllText(SettingsPath))??new(); } catch(Exception e) {System.Diagnostics.Debug.WriteLine(e);}
-        Text="رها   •   پایش شبکه    "+Application.ProductVersion.Split('+')[0];
+        Text=Ui.T("رها   •   پایش شبکه    ", "Raha   •   Network monitor   ")+Application.ProductVersion.Split('+')[0];
         Icon=RahaBrandIcon.Create(); AutoScaleMode=AutoScaleMode.Dpi; Font=Brand.Font(10);
-        RightToLeft=RightToLeft.Yes; RightToLeftLayout=true;
+        RightToLeft=Ui.English?RightToLeft.No:RightToLeft.Yes; RightToLeftLayout=!Ui.English;
         MinimumSize=new(880,640); Size=new(1120,750); StartPosition=FormStartPosition.CenterScreen;
         Controls.Add(main);Controls.Add(menu);
         menu.Controls.Add(new PictureBox {Image=Icon.ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom,Width=142,Height=54});
-        menu.Controls.Add(new Label {Text="رها نت‌مانیتور",Font=Brand.Font(14),Width=148,Height=64,TextAlign=ContentAlignment.MiddleCenter});
+        menu.Controls.Add(new Label {Text=Ui.T("رها نت‌مانیتور", "Raha Net Monitor"),Font=Brand.Font(14),Width=148,Height=64,TextAlign=ContentAlignment.MiddleCenter});
         var home=new TableLayoutPanel{ColumnCount=1,RowCount=6};
         foreach(int n in new[]{58,120,40,-56,40,-44})home.RowStyles.Add(new(n>0?SizeType.Absolute:SizeType.Percent,Math.Abs(n)));
-        home.Controls.Add(NewLabel("نمای امروز   /   ترافیک ثبت‌شدهٔ شبکه",16,Ink),0,0);
+        home.Controls.Add(NewLabel(Ui.T("نمای امروز   /   ترافیک ثبت‌شدهٔ شبکه", "Today   /   Observed traffic"),16,Ink),0,0);
         var cards=new TableLayoutPanel{ColumnCount=3, Dock=DockStyle.Fill};
         foreach(int w in new[]{30,30,40})cards.ColumnStyles.Add(new(SizeType.Percent,w));
         void Metric(int i,string label,Label value) {var panel=Card(label,value);panel.Tag="surface";cards.Controls.Add(panel,i,0);}
-        Metric(0,"دریافت در ثانیه",_down);Metric(1,"ارسال در ثانیه",_up);Metric(2,"مجموع امروز با احتساب شبکهٔ محلی",_total);
-        home.Controls.Add(cards,0,1); home.Controls.Add(NewLabel("۹۰ نمونهٔ اخیر    •    سبز دریافت    /    آبی ارسال",11,Ink),0,2);
+        Metric(0,Ui.T("دریافت در ثانیه", "Download"),_down);Metric(1,Ui.T("ارسال در ثانیه", "Upload"),_up);Metric(2,Ui.T("مجموع امروز با احتساب شبکهٔ محلی", "Today including local network"),_total);
+        home.Controls.Add(cards,0,1); home.Controls.Add(NewLabel(Ui.T("۹۰ نمونهٔ اخیر    •    سبز دریافت    /    آبی ارسال", "90 samples   •   Green receive   /   Blue send"),11,Ink),0,2);
         home.Controls.Add(_graph,0,3);
-        home.Controls.Add(NewLabel("رابط‌های فعال   /   حجم در آخرین بازهٔ ثبت",11,Ink),0,4);
-        foreach(var title in new[]{"رابط شبکه","دریافت","ارسال"})_adapters.Columns.Add("c"+_adapters.ColumnCount,title);
-        home.Controls.Add(_adapters,0,5); AddPage("نمای امروز",home);
+        home.Controls.Add(NewLabel(Ui.T("رابط‌های فعال   /   حجم در آخرین بازهٔ ثبت", "Active adapters   /   Last interval"),11,Ink),0,4);
+        foreach(var title in new[]{Ui.T("رابط شبکه", "Adapter"),Ui.T("دریافت", "Received"),Ui.T("ارسال", "Sent")})_adapters.Columns.Add("c"+_adapters.ColumnCount,title);
+        home.Controls.Add(_adapters,0,5); AddPage(Ui.T("نمای امروز", "Today"),home);
         AddProcessPage();
         var con=new Panel();
         _connectionsButton.Click+=(_,_)=>new ConnectionsWindow().Show(this);
-        con.Controls.Add(NewLabel("ارتباط‌های TCP / IPv4 همراه پردازش و مقصد\nاین فهرست تعداد بایت هر اتصال را نشان نمی‌دهد.",12,Ink));
-        con.Controls.Add(Actions(_connectionsButton));AddPage("اتصال‌ها",con);
+        con.Controls.Add(NewLabel(Ui.T("ارتباط‌های TCP / IPv4 همراه پردازش و مقصد\nاین فهرست تعداد بایت هر اتصال را نشان نمی‌دهد.", "TCP / IPv4 connections by process and endpoint\nPresence only, not per-connection volumes."),12,Ink));
+        con.Controls.Add(Actions(_connectionsButton));AddPage(Ui.T("اتصال‌ها", "Connections"),con);
         AddSecurityPage();
-        span.DropDownStyle=ComboBoxStyle.DropDownList;span.Items.AddRange(new[]{"یک روز","۷ روز","۳۰ روز"});span.SelectedIndex=0;
-        _historyButton.Text="نمایش گزارش"; _historyButton.Click+=(_,_)=>ShowHistory(); _exportButton.Click+=(_,_)=>ExportHistory();
+        span.DropDownStyle=ComboBoxStyle.DropDownList;span.Items.AddRange(new[]{Ui.T("یک روز", "1 day"),Ui.T("۷ روز", "7 days"),Ui.T("۳۰ روز", "30 days")});span.SelectedIndex=0;
+        _historyButton.Text=Ui.T("نمایش گزارش", "Show report"); _historyButton.Click+=(_,_)=>ShowHistory(); _exportButton.Click+=(_,_)=>ExportHistory();
         var reports=new Panel();reports.Controls.Add(report);
-        reports.Controls.Add(Actions(_historyDay,span,_historyButton,_exportButton,ActionButton("پوشهٔ تاریخچه",(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_history.Folder){UseShellExecute=true}))));
-        reports.Controls.Add(new Label{Text="گزارش شبکه   /   تاریخ پایان و طول بازه",Dock=DockStyle.Top,Height=60,Font=Brand.Font(15)});
-        AddPage("گزارش‌ها",reports);
+        reports.Controls.Add(Actions(_historyDay,span,_historyButton,_exportButton,ActionButton(Ui.T("پوشهٔ تاریخچه", "History folder"),(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_history.Folder){UseShellExecute=true}))));
+        reports.Controls.Add(new Label{Text=Ui.T("گزارش شبکه   /   تاریخ پایان و طول بازه", "Network report   /   End date and period"),Dock=DockStyle.Top,Height=60,Font=Brand.Font(15)});
+        AddPage(Ui.T("گزارش‌ها", "Reports"),reports);
         int[] choices={30,60,180,360,720,1440};
         var settings=new FlowLayoutPanel{FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true};
-        settings.Controls.Add(new Label{Text="تنظیمات رها",AutoSize=true,Font=Brand.Font(17)});
-        settings.Controls.Add(Pick(new[]{"هماهنگ با ویندوز","تیره","روشن"},Math.Clamp(options.Theme,0,2),i=>{options=options with{Theme=i};SaveOptions();Theme();}));
-        settings.Controls.Add(new Label{Text="فاصلهٔ نمایش خلاصهٔ مصرف هنگام اجرای برنامه",AutoSize=true});
-        settings.Controls.Add(Pick(new[]{"۳۰ دقیقه","۱ ساعت","۳ ساعت","۶ ساعت","۱۲ ساعت","۲۴ ساعت"},Array.IndexOf(choices,options.Minutes),i=>{options=options with{Minutes=choices[i]};SaveOptions();next=DateTime.UtcNow.AddMinutes(options.Minutes);}));
-        var hide=new CheckBox{Text="با کوچک‌کردن پنجره کنار ساعت بماند",AutoSize=true,Checked=options.HideOnMinimize};
+        settings.Controls.Add(new Label{Text=Ui.T("تنظیمات رها", "Preferences"),AutoSize=true,Font=Brand.Font(17)});
+        settings.Controls.Add(Pick(new[]{Ui.T("هماهنگ با ویندوز", "Follow Windows"),Ui.T("تیره", "Dark"),Ui.T("روشن", "Light")},Math.Clamp(options.Theme,0,2),i=>{options=options with{Theme=i};SaveOptions();Theme();}));
+        settings.Controls.Add(new Label{Text=Ui.T("فاصلهٔ نمایش خلاصهٔ مصرف هنگام اجرای برنامه", "Usage summary notifications while running"),AutoSize=true});
+        settings.Controls.Add(Pick(new[]{Ui.T("۳۰ دقیقه", "30 minutes"),Ui.T("۱ ساعت", "1 hour"),Ui.T("۳ ساعت", "3 hours"),Ui.T("۶ ساعت", "6 hours"),Ui.T("۱۲ ساعت", "12 hours"),Ui.T("۲۴ ساعت", "24 hours")},Array.IndexOf(choices,options.Minutes),i=>{options=options with{Minutes=choices[i]};SaveOptions();next=DateTime.UtcNow.AddMinutes(options.Minutes);}));
+        var hide=new CheckBox{Text=Ui.T("با کوچک‌کردن پنجره کنار ساعت بماند", "Minimize to tray"),AutoSize=true,Checked=options.HideOnMinimize};
         hide.CheckedChanged+=(_,_)=>{options=options with{HideOnMinimize=hide.Checked};SaveOptions();};settings.Controls.Add(hide);
-        settings.Controls.Add(new Label {AutoSize=true,Text="هشدار مصرف روزانه • مبی‌بایت"});
+        settings.Controls.Add(new Label {AutoSize=true,Text=Ui.T("هشدار مصرف روزانه • مبی‌بایت", "Daily alert • MiB")});
         int[] budgets={0,500,1024,2048,5120,10240};
-        settings.Controls.Add(Pick(new[]{"خاموش","۵۰۰","۱۰۲۴","۲۰۴۸","۵۱۲۰","۱۰۲۴۰"},Array.IndexOf(budgets,options.Limit),i=>{options=options with{Limit=budgets[i]};SaveOptions();}));
+        settings.Controls.Add(Pick(new[]{Ui.T("خاموش", "Off"),"۵۰۰","۱۰۲۴","۲۰۴۸","۵۱۲۰","۱۰۲۴۰"},Array.IndexOf(budgets,options.Limit),i=>{options=options with{Limit=budgets[i]};SaveOptions();}));
+        settings.Controls.Add(ActionButton(Ui.T("English","فارسی"),(_,_)=>{
+            try {File.WriteAllText(Ui.Preference,Ui.English?"fa":"en");MessageBox.Show(Ui.T("برای نمایش انگلیسی برنامه را دوباره باز کنید.","Restart to use Persian."));}
+            catch(Exception e){ MessageBox.Show(e.Message); }
+        }));
         AddArchive(settings);
-        AddPage("تنظیمات",settings);
+        AddPage(Ui.T("تنظیمات", "Settings"),settings);
         Theme();
         tray.Icon=Icon;tray.Visible=true;tray.Text="Raha Net Monitor";tray.ContextMenuStrip=new ContextMenuStrip();
         void Restore(){Show();WindowState=FormWindowState.Normal;Activate();}
         tray.DoubleClick+=(_,_)=>Restore();
-        tray.ContextMenuStrip.Items.Add("باز کردن",null,(_,_)=>Restore());tray.ContextMenuStrip.Items.Add("خروج",null,(_,_)=>Close());
+        tray.ContextMenuStrip.Items.Add(Ui.T("باز کردن", "Open"),null,(_,_)=>Restore());tray.ContextMenuStrip.Items.Add(Ui.T("خروج", "Quit"),null,(_,_)=>Close());
         Resize+=(_,_)=>{if(WindowState==FormWindowState.Minimized && options.HideOnMinimize)Hide();};
         next=DateTime.UtcNow.AddMinutes(options.Minutes);
     }

@@ -51,7 +51,7 @@ private val typography = Typography().let { t -> t.copy(
     bodyLarge=t.bodyLarge.copy(fontFamily=rahaFont),bodyMedium=t.bodyMedium.copy(fontFamily=rahaFont),bodySmall=t.bodySmall.copy(fontFamily=rahaFont),
     labelLarge=t.labelLarge.copy(fontFamily=rahaFont),labelMedium=t.labelMedium.copy(fontFamily=rahaFont),labelSmall=t.labelSmall.copy(fontFamily=rahaFont)
 ) }
-private fun String.fa() = map { if (it in '0'..'9') '۰' + (it-'0') else it }.joinToString("")
+private fun String.fa() = if(Lang.english)this else map { if (it in '0'..'9') '۰' + (it-'0') else it }.joinToString("")
 private val aqua = Color(0xFF35CEAE)
 private val sky = Color(0xFF72A7F8)
 private val darkBase = Color(0xFF0D1522)
@@ -81,7 +81,7 @@ private enum class Section(val label: String) {
 
 internal fun humanBytes(value: Long): String {
     var amount = value.toDouble().coerceAtLeast(0.0)
-    val suffixes = arrayOf("بایت","کیبی‌بایت","مبی‌بایت","گیبی‌بایت","تبی‌بایت")
+    val suffixes = arrayOf(tr("بایت", "B"),tr("کیبی‌بایت", "KiB"),tr("مبی‌بایت", "MiB"),tr("گیبی‌بایت", "GiB"),tr("تبی‌بایت", "TiB"))
     var index = 0
     while (amount >= 1024 && index < suffixes.lastIndex) { amount /= 1024; index++ }
     return "${DecimalFormat("0.#").format(amount)} ${suffixes[index]}".fa()
@@ -127,7 +127,7 @@ private fun OverviewMetric(
         }
         Text(amount, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("حجم تجمعی امروز", style = MaterialTheme.typography.labelSmall,
+        Text(tr("حجم تجمعی امروز", "Today's running total"), style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -137,23 +137,23 @@ private fun AccessPanel(onPermission: () -> Unit, compact: Boolean = false) {
     SurfacePanel {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Outlined.Shield, null, tint = MaterialTheme.colorScheme.primary)
-            Text("دسترسی به آمار مصرف فعال نیست", fontWeight = FontWeight.SemiBold,
+            Text(tr("دسترسی به آمار مصرف فعال نیست", "Usage access is off"), fontWeight = FontWeight.SemiBold,
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            TinyBadge("اقدام لازم", urgent = true)
+            TinyBadge(tr("اقدام لازم", "Action needed"), urgent = true)
         }
         Text(
-            "خانه، تنظیمات و تاریخچه بدون مجوز هم قابل مشاهده‌اند. برای نمایش حجم مصرف برنامه‌ها، دسترسی ویژهٔ Usage Access را فعال کن.",
+            tr("خانه، تنظیمات و تاریخچه بدون مجوز هم قابل مشاهده‌اند. برای نمایش حجم مصرف برنامه‌ها، دسترسی ویژهٔ Usage Access را فعال کن.", "Grant Usage Access to view per-app traffic. Home, history and settings remain available."),
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall
         )
         if (!compact) {
-            Text("سامسونگ: تنظیمات → برنامه‌ها → دسترسی ویژه → دسترسی به داده‌های استفاده → Raha Net Monitor",
+            Text(tr("سامسونگ: تنظیمات → برنامه‌ها → دسترسی ویژه → دسترسی به داده‌های استفاده → Raha Net Monitor", "Samsung → Settings → Apps → Special access → Usage data access → Raha Net Monitor"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Button(onClick = onPermission, modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp)) {
             Icon(Icons.Outlined.OpenInNew, null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("بازکردن تنظیمات دسترسی")
+            Text(tr("بازکردن تنظیمات دسترسی", "Open usage access"))
         }
     }
 }
@@ -193,17 +193,17 @@ private fun UsageTrend(history: List<SavedSnapshot>) {
     }
     SurfacePanel {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("روند مصرف", style = MaterialTheme.typography.titleMedium,
+            Text(tr("روند مصرف", "Usage trend"), style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-            TinyBadge("امروز")
+            TinyBadge(tr("امروز", "Today"))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Legend(aqua, "دانلود")
-            Legend(sky, "آپلود")
+            Legend(aqua, tr("دانلود", "Download"))
+            Legend(sky, tr("آپلود", "Upload"))
         }
         if (today.size < 2) {
             Box(Modifier.fillMaxWidth().height(130.dp), contentAlignment = Alignment.Center) {
-                Text("پس از ثبت حداقل دو برداشت، نمودار نمایش داده می‌شود.",
+                Text(tr("پس از ثبت حداقل دو برداشت، نمودار نمایش داده می‌شود.", "At least two samples are required."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall)
             }
@@ -227,7 +227,7 @@ private fun UsageTrend(history: List<SavedSnapshot>) {
                 drawPath(pathOf(today.map { it.totalTx }), sky, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
             }
         }
-        Text("نمودار برداشت‌های تجمعی است؛ سرعت لحظه‌ای یا ترافیک تک‌اتصال را نشان نمی‌دهد.",
+        Text(tr("نمودار برداشت‌های تجمعی است؛ سرعت لحظه‌ای یا ترافیک تک‌اتصال را نشان نمی‌دهد.", "Cumulative readings for today. Live speeds and individual connections are not measured."),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -260,7 +260,7 @@ private fun AppUsageRow(app: AppTraffic, largest: Long, onClick: () -> Unit, sho
                 Column(Modifier.weight(1f)) {
                     Text(app.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("UID ${app.uid}" + if (app.packageIds.isNotEmpty()) " · ${app.packageIds.joinToString(", ")}" else " · شناسهٔ سیستم",
+                    Text("UID ${app.uid}" + if (app.packageIds.isNotEmpty()) " · ${app.packageIds.joinToString(", ")}" else tr(" · شناسهٔ سیستم", " · System UID"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
@@ -302,7 +302,7 @@ private fun OverviewScreen(
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF123453),Color(0xFF09575D))))
                 .padding(20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text(if (report?.complete == false) "مجموع امروز • دادهٔ ناقص" else "مصرف امروز", color=Color.White)
+                Text(if (report?.complete == false) tr("مجموع امروز • دادهٔ ناقص", "Today's total • partial data") else tr("مصرف امروز", "Today's usage"), color=Color.White)
                 Text(if(report!=null) humanBytes(total) else "—",style=MaterialTheme.typography.headlineMedium,
                     fontWeight=FontWeight.Bold,color=Color.White)
                 if (report!=null) {
@@ -310,41 +310,41 @@ private fun OverviewScreen(
                     if(total>0) Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(sky)) {
                         Box(Modifier.fillMaxWidth(ratio.coerceIn(0f,1f)).fillMaxHeight().background(aqua))
                     }
-                    Text("تا " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(report.capturedAt)).fa() +
-                        "   •   " + apps.size.toString().fa() + " منبع", color=Color(0xFFD2EFF4))
+                    Text(tr("تا ", "As of ") + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(report.capturedAt)).fa() +
+                        "   •   " + apps.size.toString().fa() + tr(" منبع", " sources"), color=Color(0xFFD2EFF4))
                 }
             }
         }
         if (!state.permission) item { AccessPanel(onPermission) }
         if (state.error != null) item { Notice(state.error, true) }
         if (state.report != null && !state.report.complete) item {
-            Notice("آمار ناقص است و این برداشت برای محاسبهٔ تغییرات ذخیره نشده. " +
+            Notice(tr("آمار ناقص است و این برداشت برای محاسبهٔ تغییرات ذخیره نشده. ", "Partial statistics. This sample was not saved. ") +
                 state.report.warnings.joinToString(" "), true)
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OverviewMetric("دانلود", state.report?.let { humanBytes(it.apps.sumOf { a -> a.rx }) } ?: "—",
+                OverviewMetric(tr("دانلود", "Download"), state.report?.let { humanBytes(it.apps.sumOf { a -> a.rx }) } ?: "—",
                     true, Modifier.weight(1f))
-                OverviewMetric("آپلود", state.report?.let { humanBytes(it.apps.sumOf { a -> a.tx }) } ?: "—",
+                OverviewMetric(tr("آپلود", "Upload"), state.report?.let { humanBytes(it.apps.sumOf { a -> a.tx }) } ?: "—",
                     false, Modifier.weight(1f))
             }
         }
         if(state.anomalies.isNotEmpty()) item {
             FilledTonalButton(onClick=security,modifier=Modifier.fillMaxWidth()) {
-                Text("${state.anomalies.size} افزایش مصرف برای بررسی".fa())
+                Text(tr("${state.anomalies.size} افزایش مصرف برای بررسی", "${state.anomalies.size} changes to review").fa())
             }
         }
         item { BudgetPanel(state) }
         item { UsageTrend(state.history) }
-        item { SectionCaption("بیشترین مصرف‌کننده‌ها", "بر اساس آمار UIDهای گزارش‌شده توسط اندروید") }
+        item { SectionCaption(tr("بیشترین مصرف‌کننده‌ها", "Top consumers"), tr("بر اساس آمار UIDهای گزارش‌شده توسط اندروید", "Usage by Android UID")) }
         if (apps.isEmpty()) {
             item {
                 SurfacePanel {
-                    Text(if (state.permission) "هنوز اطلاعاتی برای نمایش در دسترس نیست." else "پس از فعال‌شدن مجوز، فهرست برنامه‌ها اینجا دیده می‌شود.",
+                    Text(if (state.permission) tr("هنوز اطلاعاتی برای نمایش در دسترس نیست.", "No traffic data is available yet.") else tr("پس از فعال‌شدن مجوز، فهرست برنامه‌ها اینجا دیده می‌شود.", "Grant usage access to view apps here."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium)
                     OutlinedButton(onClick = onRefresh, enabled = state.permission && !state.loading) {
-                        Text("بازخوانی آمار")
+                        Text(tr("بازخوانی آمار", "Refresh"))
                     }
                 }
             }
@@ -353,7 +353,7 @@ private fun OverviewScreen(
                 AppUsageRow(app, apps.firstOrNull()?.let { it.rx + it.tx } ?: 1L, { openApp(app) })
             }
         }
-        item { Notice("مصرف امروز براساس آمار تجمیع‌شدهٔ سیستم‌عامل است. این نسخه هنوز مقصد IP، مصرف تک‌ارتباط و سرعت لحظه‌ای هر برنامه را ثبت نمی‌کند.") }
+        item { Notice(tr("مصرف امروز براساس آمار تجمیع‌شدهٔ سیستم‌عامل است. این نسخه هنوز مقصد IP، مصرف تک‌ارتباط و سرعت لحظه‌ای هر برنامه را ثبت نمی‌کند.", "Based on Android usage counters. Per-connection destinations and live app speeds are unavailable.")) }
     }
 }
 
@@ -380,23 +380,23 @@ private fun AppsScreen(state: MonitorUiState, openApp: (AppTraffic) -> Unit, pad
     LazyColumn(modifier = Modifier.fillMaxSize().padding(pad).testTag("screen_apps"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Intro("برنامه‌ها", "${apps.size} ردیف مصرف ثبت‌شده") }
+        item { Intro("برنامه‌ها", tr("${apps.size} ردیف مصرف ثبت‌شده", "${apps.size} records")) }
         item {
             OutlinedTextField(value = query, onValueChange = { query = it },
-                label = { Text("نام، بسته یا UID") },
+                label = { Text(tr("نام، بسته یا UID", "Name, package or UID")) },
                 leadingIcon = { Icon(Icons.Outlined.Search, null) },
                 singleLine = true, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth())
         }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                listOf("کل شبکه‌ها","وای‌فای","موبایل").forEachIndexed { n,title ->
+                listOf(tr("کل شبکه‌ها", "All networks"),tr("وای‌فای", "Wi-Fi"),tr("موبایل", "Mobile")).forEachIndexed { n,title ->
                     FilterChip(selected=network==n,onClick={network=n},label={Text(title)})
                 }
             }
         }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                listOf("total" to "مجموع", "rx" to "دانلود", "tx" to "آپلود").forEach { (key, label) ->
+                listOf("total" to tr("مجموع", "Total"), "rx" to tr("دانلود", "Download"), "tx" to tr("آپلود", "Upload")).forEach { (key, label) ->
                     FilterChip(selected = order == key, onClick = { order = key },
                         label = { Text(label) }, shape = RoundedCornerShape(12.dp))
                 }
@@ -404,13 +404,13 @@ private fun AppsScreen(state: MonitorUiState, openApp: (AppTraffic) -> Unit, pad
         }
         if (apps.isEmpty()) item {
             SurfacePanel {
-                Text(if (!state.permission) "برای دیدن مصرف برنامه‌ها، مجوز آمار مصرف را در صفحهٔ خانه فعال کن."
-                     else "برنامه‌ای با این مشخصات پیدا نشد.",
+                Text(if (!state.permission) tr("برای دیدن مصرف برنامه‌ها، مجوز آمار مصرف را در صفحهٔ خانه فعال کن.", "Grant usage access on Home to see app traffic.")
+                     else tr("برنامه‌ای با این مشخصات پیدا نشد.", "No matching apps."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         items(apps, key = { it.uid }) { app -> AppUsageRow(app, maximum, { openApp(state.report?.apps?.firstOrNull { it.uid==app.uid } ?: app) }) }
-        item { Text("یک UID ممکن است متعلق به چند برنامه یا سرویس باشد.",
+        item { Text(tr("یک UID ممکن است متعلق به چند برنامه یا سرویس باشد.", "Several apps or services may share a UID."),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
@@ -423,26 +423,26 @@ private fun HistoryScreen(state: MonitorUiState, onExport: (Long?) -> Unit, pad:
     LazyColumn(modifier = Modifier.fillMaxSize().padding(pad).testTag("screen_history"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Intro("تاریخچه", "برداشت‌های ذخیره‌شده روی همین دستگاه") }
+        item { Intro(tr("تاریخچه", "History"), tr("برداشت‌های ذخیره‌شده روی همین دستگاه", "Readings on this device")) }
         item {
             SurfacePanel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("${state.snapshotCount} برداشت", style = MaterialTheme.typography.titleLarge,
+                        Text(tr("${state.snapshotCount} برداشت", "${state.snapshotCount} samples"), style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold)
-                        Text("نگهداری داده‌ها تا ۳۰ روز", style = MaterialTheme.typography.labelSmall,
+                        Text(tr("نگهداری داده‌ها تا ۳۰ روز", "Stored for up to 30 days"), style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     FilledTonalButton(onClick = { onExport(null) }) {
                         Icon(Icons.Outlined.FileDownload, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("CSV خام")
+                        Text(tr("CSV خام", "Raw CSV"))
                     }
                 }
             }
         }
         item { ReportRange(state.dailyReports,selected) }
-        item { SectionCaption("مصرف روزانه به تفکیک برنامه", "روز را انتخاب کن؛ هر UID فقط یک‌بار و با آخرین برداشت معتبر همان روز حساب می‌شود.") }
+        item { SectionCaption(tr("مصرف روزانه به تفکیک برنامه", "Daily usage by app"), tr("روز را انتخاب کن؛ هر UID فقط یک‌بار و با آخرین برداشت معتبر همان روز حساب می‌شود.", "Select a date. Each UID contributes its last valid reading once.")) }
         item {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -456,15 +456,15 @@ private fun HistoryScreen(state: MonitorUiState, onExport: (Long?) -> Unit, pad:
         if (selected != null) {
             item {
                 SurfacePanel {
-                    TextButton(onClick = { onExport(selected.start) }) { Text("خروجی CSV این روز") }
-                    Text(if(selected.latestCapture == selected.end - 1) "بازخوانی کل روز" else "تا آخرین ثبت معتبر")
+                    TextButton(onClick = { onExport(selected.start) }) { Text(tr("خروجی CSV این روز", "Export day as CSV")) }
+                    Text(if(selected.latestCapture == selected.end - 1) tr("بازخوانی کل روز", "Full-day query") else tr("تا آخرین ثبت معتبر", "Through last valid reading"))
                     Text(selected.label, style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold)
-                    Text("دریافت: ${humanBytes(selected.rx)}   |   ارسال: ${humanBytes(selected.tx)}",
+                    Text(tr("دریافت: ${humanBytes(selected.rx)}   |   ارسال: ${humanBytes(selected.tx)}", "Received ${humanBytes(selected.rx)}  •  Sent ${humanBytes(selected.tx)}"),
                         style = MaterialTheme.typography.bodyMedium)
-                    Text("آخرین ثبت: " + (selected.latestCapture?.let {
+                    Text(tr("آخرین ثبت: ", "Last reading   ") + (selected.latestCapture?.let {
                         DateFormat.getDateTimeInstance().format(Date(it))
-                    } ?: "نامشخص"), style = MaterialTheme.typography.labelSmall,
+                    } ?: tr("نامشخص", "Not recorded")), style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -473,27 +473,27 @@ private fun HistoryScreen(state: MonitorUiState, onExport: (Long?) -> Unit, pad:
                     Text(entry.name, fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodyMedium)
                     if (entry.packageIds.isNotBlank()) {
-                        Text("شناسهٔ بسته: ${entry.packageIds}", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Text(tr("شناسهٔ بسته: ${entry.packageIds}", "Package   ${entry.packageIds}"), color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall)
                     }
-                    Text("منبع: ${when(entry.attribution) { "PACKAGE_UID" -> "بستهٔ برنامه" ; "SHARED_UID" -> "شناسهٔ مشترک"; else -> "شناسهٔ سیستم" }}", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text(tr("منبع  ", "Source  ") + when(entry.attribution) { "PACKAGE_UID" -> tr("بستهٔ برنامه","App") ; "SHARED_UID" -> tr("شناسهٔ مشترک","Shared UID"); else -> tr("شناسهٔ سیستم","System UID") }, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall)
                     Text("UID ${entry.uid}   ↓ ${humanBytes(entry.rx)}    ↑ ${humanBytes(entry.tx)}",
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodySmall)
-                    Text("وای‌فای ↓ ${humanBytes(entry.wifiRx)}   ↑ ${entry.wifiTx?.let(::humanBytes) ?: "ثبت نشده"}")
-                    Text("موبایل ↓ ${humanBytes(entry.mobileRx)}    ↑ ${entry.mobileTx?.let(::humanBytes) ?: "ثبت نشده"}",
+                    Text(tr("وای‌فای","Wi-Fi")+" ↓ ${humanBytes(entry.wifiRx)}   ↑ ${entry.wifiTx?.let(::humanBytes) ?: "ثبت نشده"}")
+                    Text(tr("موبایل","Mobile")+" ↓ ${humanBytes(entry.mobileRx)}    ↑ ${entry.mobileTx?.let(::humanBytes) ?: "ثبت نشده"}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall)
                 }
             }
         } else {
-            item { Notice("هنوز برداشت روزانه‌ای ثبت نشده. ثبت دوره‌ای را فعال کن یا از خانه آمار را به‌روزرسانی کن.") }
+            item { Notice(tr("هنوز برداشت روزانه‌ای ثبت نشده. ثبت دوره‌ای را فعال کن یا از خانه آمار را به‌روزرسانی کن.", "No daily report yet. Enable monitoring or refresh Home.")) }
         }
-        item { SectionCaption("برداشت‌های خام", "این فهرست برای بررسی زمان برداشت‌هاست، نه جمع‌زدن مقدار آن‌ها.") }
-        item { Notice("هر ردیف، مجموع تجمعی روز تا لحظهٔ ثبت است. برای محاسبهٔ مصرف، این برداشت‌ها را با هم جمع نکن.") }
+        item { SectionCaption(tr("برداشت‌های خام", "Raw readings"), tr("این فهرست برای بررسی زمان برداشت‌هاست، نه جمع‌زدن مقدار آن‌ها.", "Timestamps for diagnostic use")) }
+        item { Notice(tr("هر ردیف، مجموع تجمعی روز تا لحظهٔ ثبت است. برای محاسبهٔ مصرف، این برداشت‌ها را با هم جمع نکن.", "Each row is cumulative. Do not sum multiple snapshots from a single day.")) }
         if (state.history.isEmpty()) item { SurfacePanel {
-            Text("هنوز برداشت معتبری ثبت نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("هنوز برداشت معتبری ثبت نشده است.", "No valid readings yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } }
         items(state.history, key = { it.ts }) { snapshot ->
             SurfacePanel {
@@ -527,18 +527,18 @@ private fun AlertsScreen(state: MonitorUiState, pad: PaddingValues, details:(App
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { Intro("مرکز امنیت", "وضعیت محافظت و تغییر الگوی مصرف") }
+        item { Intro(tr("مرکز امنیت", "Security"), tr("وضعیت محافظت و تغییر الگوی مصرف", "Device protection and traffic changes")) }
         item { DeviceProtection() }
-        item { SectionCaption("تغییر الگوی مصرف") }
-        item { Notice("این هشدار آماری است، نه تشخیص بدافزار. برای تشخیص افزایش غیرمعمول باید حداقل سه روز دادهٔ قبلی برای همان UID وجود داشته باشد. مقدار روز جاری ممکن است هنوز کامل نشده باشد.") }
+        item { SectionCaption(tr("تغییر الگوی مصرف", "Usage changes")) }
+        item { Notice(tr("این هشدار آماری است، نه تشخیص بدافزار. برای تشخیص افزایش غیرمعمول باید حداقل سه روز دادهٔ قبلی برای همان UID وجود داشته باشد. مقدار روز جاری ممکن است هنوز کامل نشده باشد.", "Usage patterns alone cannot identify malware. Comparison requires three complete days with the same package and UID.")) }
         if (state.anomalies.isEmpty()) {
             item {
                 SurfacePanel {
                     val complete=state.dailyReports.count{it.start<stamp && it.latestCapture==it.end-1}
                     Text(when {
-                        state.report?.complete!=true -> "آمار کامل امروز در دسترس نیست."
-                        complete<3 -> "در حال یادگیری • $complete از ۳ روز کامل لازم ثبت شده است."
-                        else -> "در منابع دارای سابقهٔ معتبر جهشی یافت نشد."
+                        state.report?.complete!=true -> tr("آمار کامل امروز در دسترس نیست.", "Today's full statistics are unavailable.")
+                        complete<3 -> tr("در حال یادگیری • $complete از ۳ روز کامل لازم ثبت شده است.", "Learning • $complete of 3 complete days")
+                        else -> tr("در منابع دارای سابقهٔ معتبر جهشی یافت نشد.", "No spikes for sources with sufficient history.")
                     },
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -554,16 +554,16 @@ private fun AlertsScreen(state: MonitorUiState, pad: PaddingValues, details:(App
                     TinyBadge("${DecimalFormat("0.0").format(event.multiplier)}×", urgent = true)
                 }
                 val app=state.report?.apps?.firstOrNull { it.uid==event.uid }
-                Text(if(event.upload)"افزایش ارسال" else "افزایش کل مصرف",fontWeight=FontWeight.Bold)
-                Text("مقدار امروز: ${humanBytes(event.todayBytes)}",
+                Text(if(event.upload)tr("افزایش ارسال", "Upload spike") else tr("افزایش کل مصرف", "Total usage spike"),fontWeight=FontWeight.Bold)
+                Text(tr("مقدار امروز: ${humanBytes(event.todayBytes)}", "Today   ${humanBytes(event.todayBytes)}"),
                     style = MaterialTheme.typography.bodyMedium)
-                Text("میانهٔ روزهای کامل: ${humanBytes(event.baselineBytes)}",style=MaterialTheme.typography.bodySmall)
-                Text(if(event.upload)"زمان همگام‌سازی و ارسال فایل را بررسی کنید." else "به‌روزرسانی و دریافت فایل‌های بزرگ را بررسی کنید.")
+                Text(tr("میانهٔ روزهای کامل: ${humanBytes(event.baselineBytes)}", "Daily median   ${humanBytes(event.baselineBytes)}"),style=MaterialTheme.typography.bodySmall)
+                Text(if(event.upload)tr("زمان همگام‌سازی و ارسال فایل را بررسی کنید.", "Check recent backups and uploads.") else tr("به‌روزرسانی و دریافت فایل‌های بزرگ را بررسی کنید.", "Review updates and large downloads."))
                 val id="review_${event.uid}_${event.upload}"
                 var reviewed by remember(stamp,id){mutableStateOf(review.getLong(id,0L)==stamp)}
-                if(app!=null) TextButton(onClick={details(app)}) { Text("مصرف و مجوزهای برنامه") }
+                if(app!=null) TextButton(onClick={details(app)}) { Text(tr("مصرف و مجوزهای برنامه", "App usage and permissions")) }
                 TextButton(onClick={reviewed=!reviewed;review.edit().putLong(id,if(reviewed)stamp else 0L).apply()}) {
-                    Text(if(reviewed)"بررسی شد ✓  •  بازگرداندن" else "علامت‌گذاری به‌عنوان بررسی‌شده")
+                    Text(if(reviewed)tr("بررسی شد ✓  •  بازگرداندن", "Reviewed ✓ • Undo") else tr("علامت‌گذاری به‌عنوان بررسی‌شده", "Mark reviewed"))
                 }
             }
         }
@@ -580,50 +580,58 @@ private fun SettingsScreen(
     LazyColumn(modifier = Modifier.fillMaxSize().padding(pad).testTag("screen_settings"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { Intro("تنظیمات", "دسترسی‌ها، پایش و ظاهر برنامه") }
+        item {
+            val ctx=LocalContext.current
+            TextButton(onClick={
+                Lang.english=!Lang.english
+                ctx.getSharedPreferences("raha_appearance",android.content.Context.MODE_PRIVATE).edit().putBoolean("english",Lang.english).apply()
+                (ctx as? android.app.Activity)?.recreate()
+            }) { Text(if(Lang.english)"فارسی" else "English") }
+        }
+        item { Intro(tr("تنظیمات","Settings"), tr("دسترسی‌ها، پایش و ظاهر برنامه", "Permissions, monitoring and appearance")) }
         if (!state.permission) item { AccessPanel(onPermission, compact = true) }
         item { SurfacePanel{
-            SectionCaption("پشتیبان تاریخچه","فایل محلی حاوی نام و مصرف برنامه‌هاست. در جای امن نگه دارید.")
-            TextButton(onClick=onBackup){Text("ذخیرهٔ پشتیبان")}
-            TextButton(onClick=onRestore){Text("بازیابی بدون جایگزینی")}
+            SectionCaption(tr("پشتیبان تاریخچه", "History backup"),tr("فایل محلی حاوی نام و مصرف برنامه‌هاست. در جای امن نگه دارید.", "Keep the local file private. It contains app names and usage."))
+            TextButton(onClick=onBackup){Text(tr("ذخیرهٔ پشتیبان", "Save backup"))}
+            TextButton(onClick=onRestore){Text(tr("بازیابی بدون جایگزینی", "Restore missing entries"))}
         } }
         if (state.permission) item { SurfacePanel {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.VerifiedUser, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(9.dp))
-                Text("دسترسی آمار مصرف فعال است", modifier = Modifier.weight(1f),
+                Text(tr("دسترسی آمار مصرف فعال است", "Usage access granted"), modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleSmall)
-                TinyBadge("فعال")
+                TinyBadge(tr("فعال", "On"))
             }
-            Text("برای تغییر یا لغو دسترسی می‌توانی تنظیمات اندروید را باز کنی.",
+            Text(tr("برای تغییر یا لغو دسترسی می‌توانی تنظیمات اندروید را باز کنی.", "Change or revoke access in Android settings."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = onPermission) { Text("مدیریت مجوزها") }
+            TextButton(onClick = onPermission) { Text(tr("مدیریت مجوزها", "Manage access")) }
         } }
         item {
             SurfacePanel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("پایش پس‌زمینه", style = MaterialTheme.typography.titleMedium,
+                        Text(tr("پایش پس‌زمینه", "Background monitoring"), style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold)
-                        Text("برداشت اختیاری با WorkManager؛ نه ثبت زنده و ثانیه‌ای",
+                        Text(tr("برداشت اختیاری با WorkManager؛ نه ثبت زنده و ثانیه‌ای", "Periodic WorkManager snapshots"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(checked = state.backgroundEnabled,
                         enabled = state.permission, onCheckedChange = onBackground)
                 }
-                Text("اندروید می‌تواند اجرای دوره‌ای را در حالت خواب یا صرفه‌جویی انرژی به تأخیر بیندازد.",
+                Text(tr("اندروید می‌تواند اجرای دوره‌ای را در حالت خواب یا صرفه‌جویی انرژی به تأخیر بیندازد.", "Power saving and sleep can delay scheduled readings."),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
             SurfacePanel {
-                SectionCaption("فاصلهٔ به‌روزرسانی گزارش", "زمان انتخابی درخواست اجرای دوره‌ای است؛ سیستم ممکن است آن را به تأخیر بیندازد.")
+                SectionCaption(tr("فاصلهٔ به‌روزرسانی گزارش", "Report interval"), tr("زمان انتخابی درخواست اجرای دوره‌ای است؛ سیستم ممکن است آن را به تأخیر بیندازد.", "Android may delay scheduled runs."))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
-                        listOf(30 to "۳۰ دقیقه", 60 to "۱ ساعت", 180 to "۳ ساعت"),
-                        listOf(360 to "۶ ساعت", 720 to "۱۲ ساعت", 1440 to "۲۴ ساعت")
+                        listOf(30 to tr("۳۰ دقیقه", "30 min"), 60 to tr("۱ ساعت", "1 hour"), 180 to tr("۳ ساعت", "3 hours")),
+                        listOf(360 to tr("۶ ساعت", "6 hours"), 720 to tr("۱۲ ساعت", "12 hours"), 1440 to tr("۲۴ ساعت", "24 hours"))
                     ).forEach { group ->
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             group.forEach { (minutes, label) ->
@@ -637,7 +645,7 @@ private fun SettingsScreen(
         }
         item {
             SurfacePanel {
-                SectionCaption("آستانهٔ هشدار", "افزایش هر منبع از ثبت قبلی")
+                SectionCaption(tr("آستانهٔ هشدار", "Alert threshold"), tr("افزایش هر منبع از ثبت قبلی", "Change for each source since last reading"))
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf(100, 500, 1000).forEach { number ->
                         FilterChip(selected = state.thresholdMiB == number,
@@ -649,9 +657,9 @@ private fun SettingsScreen(
         }
         item {
             SurfacePanel {
-                SectionCaption("ظاهر", "حالت نمایش برنامه")
+                SectionCaption(tr("ظاهر", "Appearance"), tr("حالت نمایش برنامه", "Theme"))
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("dark" to "تاریک", "light" to "روشن", "system" to "سیستم").forEach { (key, label) ->
+                    listOf("dark" to tr("تاریک", "Dark"), "light" to tr("روشن", "Light"), "system" to tr("سیستم", "System")).forEach { (key, label) ->
                         FilterChip(selected = state.themeMode == key, onClick = { onTheme(key) },
                             label = { Text(label) }, shape = RoundedCornerShape(12.dp))
                     }
@@ -660,11 +668,11 @@ private fun SettingsScreen(
         }
         item {
             SurfacePanel {
-                SectionCaption("حریم خصوصی و دقت آمار")
-                Text("اطلاعات ثبت‌شده در حافظهٔ محلی دستگاه می‌مانند. برنامه از VPN محلی استفاده نمی‌کند و ترافیک رمزنگاری‌شده یا مقصد هر اتصال را نمی‌خواند.",
+                SectionCaption(tr("حریم خصوصی و دقت آمار", "Privacy and accuracy"))
+                Text(tr("اطلاعات ثبت‌شده در حافظهٔ محلی دستگاه می‌مانند. برنامه از VPN محلی استفاده نمی‌کند و ترافیک رمزنگاری‌شده یا مقصد هر اتصال را نمی‌خواند.", "Data stays on this device. No local VPN, traffic decryption or destination collection."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("نسخهٔ ۱.۰.۰-rc۱ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی",
+                Text(tr("نسخهٔ ۱.۰.۰-rc۲ — آزمایشی، بدون تأیید اجرای واقعی روی گوشی", "1.0.0-rc2 • Test build, physical device tests pending"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -701,7 +709,7 @@ fun RahaMonitorApp(
         background = lightBase, surface = lightCard,
         surfaceVariant = Color(0xFFE5EBF0), onSurfaceVariant = Color(0xFF526372)
     )
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    CompositionLocalProvider(LocalLayoutDirection provides (if(Lang.english)LayoutDirection.Ltr else LayoutDirection.Rtl)) {
         MaterialTheme(colorScheme = colors, typography = typography) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
@@ -716,14 +724,14 @@ fun RahaMonitorApp(
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(8.dp).size(22.dp))
                                 }
-                                Text("رها نت‌مانیتور", style = MaterialTheme.typography.titleMedium,
+                                Text(tr("رها نت‌مانیتور", "Raha Net Monitor"), style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold)
                             }
                         },
                         actions = {
                             IconButton(onClick = onRefresh, enabled = state.permission && !state.loading) {
                                 if (state.loading) CircularProgressIndicator(Modifier.size(19.dp), strokeWidth = 2.dp)
-                                else Icon(Icons.Outlined.Refresh, "به‌روزرسانی آمار")
+                                else Icon(Icons.Outlined.Refresh, tr("به‌روزرسانی آمار", "Refresh usage"))
                             }
                         },
                         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
@@ -746,7 +754,7 @@ fun RahaMonitorApp(
                                 selected = section == entry,
                                 onClick = { section = entry },
                                 icon = { Icon(icon, null, modifier = Modifier.size(23.dp)) },
-                                label = { Text(entry.label, maxLines = 1) },
+                                label = { Text(if(Lang.english)listOf("Home","Apps","Security","Reports","Settings")[entry.ordinal] else entry.label, maxLines = 1) },
                                 alwaysShowLabel = true
                             )
                         }
@@ -767,36 +775,36 @@ fun RahaMonitorApp(
             if (item != null) ModalBottomSheet(onDismissRequest = { selection = null }) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                    Intro(item.name, "منبع ثبت مصرف: ${item.uid}")
+                    Intro(item.name, tr("منبع ثبت مصرف: ${item.uid}", "Usage ID   ${item.uid}"))
                     PackageSecurity(item)
                     SurfacePanel {
-                        SectionCaption("منبع ثبت‌شده")
-                        Text("شناسهٔ سیستم: UID ${item.uid}", style = MaterialTheme.typography.bodyMedium)
-                        Text("بسته‌های شناسایی‌شده: " + (item.packageIds.takeIf { it.isNotEmpty() }?.joinToString("، ")
-                            ?: "اندروید شناسهٔ بسته‌ای در اختیار برنامه قرار نداده است."),
+                        SectionCaption(tr("منبع ثبت‌شده", "Source"))
+                        Text(tr("شناسهٔ سیستم: UID ${item.uid}", "System UID ${item.uid}"), style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("بسته‌های شناسایی‌شده: ", "Visible packages   ") + (item.packageIds.takeIf { it.isNotEmpty() }?.joinToString("، ")
+                            ?: tr("اندروید شناسهٔ بسته‌ای در اختیار برنامه قرار نداده است.", "Android did not expose a package.")),
                             style = MaterialTheme.typography.bodySmall)
                         Text(item.attributionDetail, style = MaterialTheme.typography.bodySmall)
-                        Text("سطح انتساب: " + when(item.attribution) {
-                            "PACKAGE_UID" -> "بستهٔ شناسایی‌شده"
-                            "SHARED_UID" -> "شناسهٔ مشترک چند بسته؛ سهم هرکدام تفکیک‌پذیر نیست"
-                            "ANDROID_PRINCIPAL" -> "شناسهٔ سیستمی اندروید"
-                            else -> "صرفاً شناسهٔ UID؛ تشخیص دقیق‌تر نیازمند دسترسی بیشتر است"
+                        Text(tr("سطح انتساب: ", "Attribution   ") + when(item.attribution) {
+                            "PACKAGE_UID" -> tr("بستهٔ شناسایی‌شده", "Identified package")
+                            "SHARED_UID" -> tr("شناسهٔ مشترک چند بسته؛ سهم هرکدام تفکیک‌پذیر نیست", "Shared UID, individual shares unavailable")
+                            "ANDROID_PRINCIPAL" -> tr("شناسهٔ سیستمی اندروید", "System UID")
+                            else -> tr("صرفاً شناسهٔ UID؛ تشخیص دقیق‌تر نیازمند دسترسی بیشتر است", "UID only, package attribution unavailable")
                         }, style = MaterialTheme.typography.bodySmall,
                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        OverviewMetric("دانلود", humanBytes(item.rx), true, Modifier.weight(1f))
-                        OverviewMetric("آپلود", humanBytes(item.tx), false, Modifier.weight(1f))
+                        OverviewMetric(tr("دانلود", "Download"), humanBytes(item.rx), true, Modifier.weight(1f))
+                        OverviewMetric(tr("آپلود", "Upload"), humanBytes(item.tx), false, Modifier.weight(1f))
                     }
                     SurfacePanel {
-                        SectionCaption("تفکیک شبکه")
+                        SectionCaption(tr("تفکیک شبکه", "Network breakdown"))
                         Text("Wi-Fi  ↓ ${humanBytes(item.wifiRx)}   ↑ ${humanBytes(item.wifiTx)}")
-                        Text("دادهٔ موبایل  ↓ ${humanBytes(item.mobileRx)}   ↑ ${humanBytes(item.mobileTx)}")
+                        Text(tr("دادهٔ موبایل  ↓ ${humanBytes(item.mobileRx)}   ↑ ${humanBytes(item.mobileTx)}", "Mobile ↓ ${humanBytes(item.mobileRx)} ↑ ${humanBytes(item.mobileTx)}"))
                         state.changes?.get(item.uid)?.let {
-                            Text("تغییر با برداشت قبل: ↓ ${humanBytes(it.rx)}   ↑ ${humanBytes(it.tx)}")
+                            Text(tr("تغییر با برداشت قبل: ↓ ${humanBytes(it.rx)}   ↑ ${humanBytes(it.tx)}", "Change ↓ ${humanBytes(it.rx)} ↑ ${humanBytes(it.tx)}"))
                         }
                     }
-                    Notice("آدرس IP یا دامنهٔ مقصد از NetworkStatsManager به دست نمی‌آید. برای ثبت آن باید حالت تحلیل ارتباطات جداگانه و با اجازهٔ کاربر طراحی شود.")
+                    Notice(tr("آدرس IP یا دامنهٔ مقصد از NetworkStatsManager به دست نمی‌آید. برای ثبت آن باید حالت تحلیل ارتباطات جداگانه و با اجازهٔ کاربر طراحی شود.", "Android usage statistics do not provide destination IPs or domains."))
                 }
             }
         }

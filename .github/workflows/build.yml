@@ -53,6 +53,7 @@ jobs:
           if (!$probe.WaitForExit(45000)) { $probe.Kill(); throw "Timeout" }
           if ($probe.ExitCode -ne 0) { throw "Local ETW probe failed" }
           Get-Content observed.txt
+          if ((Get-Content observed.txt -Raw) -notmatch "TCP sent bytes observed 204800, UDP sent bytes observed 25600") { throw "ETW volume mismatch" }
       - name: Publish lightweight Windows build
         run: dotnet publish windows/RahaNetMonitor/RahaNetMonitor.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o windows-lite
       - uses: actions/upload-artifact@v4
@@ -61,7 +62,7 @@ jobs:
           path: windows-lite/*.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-windows-x64-1.0.0-rc1
+          name: RahaNetMonitor-windows-x64-1.0.0-rc2
           path: windows-publish/
   android:
     needs: source-checks
@@ -96,7 +97,7 @@ jobs:
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: RahaNetMonitor-android-Preview-1.0.0-rc1
+          name: RahaNetMonitor-android-Preview-1.0.0-rc2
           path: android/app/build/outputs/apk/preview/*.apk
       - uses: actions/upload-artifact@v4
         if: always()

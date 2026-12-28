@@ -10,8 +10,8 @@ class SourceIntegrity(unittest.TestCase):
     def test_android_identity_and_upgrade(self):
         b = file("android/app/build.gradle.kts")
         self.assertIn('applicationId = "ir.raha.netmonitor"', b)
-        self.assertIn('versionCode = 15', b)
-        self.assertIn('versionName = "1.0.0-rc1"', b)
+        self.assertIn('versionCode = 16', b)
+        self.assertIn('versionName = "1.0.0-rc2"', b)
 
     def test_manifest_minimal_permissions(self):
         doc = ET.parse(ROOT / "android/app/src/main/AndroidManifest.xml")
@@ -54,7 +54,7 @@ class SourceIntegrity(unittest.TestCase):
         self.assertIn("SettingsScreen(", ui)
         self.assertIn("Settings.ACTION_USAGE_ACCESS_SETTINGS", s)
         self.assertIn("if (!permission)", s)
-        self.assertIn('OverviewMetric("دانلود"', ui)
+        self.assertIn('OverviewMetric(tr("دانلود"', ui)
         self.assertIn("Lifecycle.Event.ON_RESUME", s)
 
     def test_traffic_stats_error_policy(self):

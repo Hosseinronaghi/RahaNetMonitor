@@ -127,8 +127,8 @@ internal sealed partial class Dashboard : Form
     private readonly NetCollector _collector = new();
     private readonly JsonlHistory _history = new();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
-    private readonly Label _down = NewLabel("در حال اندازه‌گیری…", 22, Color.FromArgb(65, 200, 158));
-    private readonly Label _up = NewLabel("در حال اندازه‌گیری…", 22, Color.FromArgb(94, 166, 241));
+    private readonly Label _down = NewLabel(Ui.T("در حال اندازه‌گیری…", "Measuring…"), 22, Color.FromArgb(65, 200, 158));
+    private readonly Label _up = NewLabel(Ui.T("در حال اندازه‌گیری…", "Measuring…"), 22, Color.FromArgb(94, 166, 241));
     private readonly Label _total = NewLabel("۰ B", 12, Color.WhiteSmoke);
 
     private readonly TrafficGraph _graph = new() { Dock = DockStyle.Fill, Margin = new Padding(8) };
@@ -141,9 +141,9 @@ internal sealed partial class Dashboard : Form
     private long _pendingRx, _pendingTx, _peakRx, _peakTx;
     private DateTime _pendingLocalDay = DateTime.MinValue;
     private readonly DateTimePicker _historyDay = new() { Format = DateTimePickerFormat.Short, Width = 120 };
-    private readonly Button _historyButton = new() { Text = "نمایش گزارش روز", AutoSize = true };
-    private readonly Button _exportButton = new() { Text = "خروجی CSV", AutoSize = true };
-    private readonly Button _connectionsButton = new() { Text = "اتصال‌های TCP برنامه‌ها", AutoSize = true };
+    private readonly Button _historyButton = new() { Text = Ui.T("نمایش گزارش روز", "Daily report"), AutoSize = true };
+    private readonly Button _exportButton = new() { Text = Ui.T("خروجی CSV", "Export CSV"), AutoSize = true };
+    private readonly Button _connectionsButton = new() { Text = Ui.T("اتصال‌های TCP برنامه‌ها", "TCP connections"), AutoSize = true };
     public Dashboard()
     {
         LayoutDashboard();
@@ -185,9 +185,9 @@ internal sealed partial class Dashboard : Form
             _total.Text = $"↓ {Format(_sessionRx)}    ↑ {Format(_sessionTx)}";
             tray.Text = $"Raha  ↓ {_down.Text}   ↑ {_up.Text}";
             if(options.Limit>0 && _sessionRx+_sessionTx>=options.Limit*1024L*1024L && warningDay!=today){
-                warningDay=today;tray.ShowBalloonTip(5000,"سقف مصرف امروز",_total.Text,ToolTipIcon.Warning);
+                warningDay=today;tray.ShowBalloonTip(5000,Ui.T("سقف مصرف امروز", "Daily budget"),_total.Text,ToolTipIcon.Warning);
             }
-            if (DateTime.UtcNow >= next) { tray.ShowBalloonTip(5000,"مصرف امروز",_total.Text,ToolTipIcon.Info); next=DateTime.UtcNow.AddMinutes(options.Minutes); }
+            if (DateTime.UtcNow >= next) { tray.ShowBalloonTip(5000,Ui.T("مصرف امروز", "Today's usage"),_total.Text,ToolTipIcon.Info); next=DateTime.UtcNow.AddMinutes(options.Minutes); }
             if (Visible && current == 0) {
                 _graph.Add(s.RxBytesPerSec, s.TxBytesPerSec);
             if (_adapters.RowCount != s.AdapterDeltas.Count) _adapters.RowCount = s.AdapterDeltas.Count;
@@ -210,7 +210,7 @@ internal sealed partial class Dashboard : Form
                 _pendingRx = 0; _pendingTx = 0; _peakRx = _peakTx = 0; _lastHistoryWrite = s.At;
             }
         }
-        catch (Exception ex) { _down.Text = "خطا در خواندن شبکه"; Text = "Raha Net Monitor — " + ex.Message; }
+        catch (Exception ex) { _down.Text = Ui.T("خطا در خواندن شبکه", "Network error"); Text = "Raha Net Monitor — " + ex.Message; }
     }
     private Task<List<Sample>> SelectedDay() {
         FlushPendingHistory();
@@ -226,9 +226,9 @@ internal sealed partial class Dashboard : Form
             long rx = rows.Sum(x => x.TotalRxDelta), tx = rows.Sum(x => x.TotalTxDelta);
             var peakRx = rows.Count == 0 ? 0 : rows.Max(x => x.RxBytesPerSec);
             var peakTx = rows.Count == 0 ? 0 : rows.Max(x => x.TxBytesPerSec);
-            report.Text = $"تعداد نمونه‌ها: {rows.Count}\nدریافت: {Format(rx)}\nارسال: {Format(tx)}\nبیشترین سرعت دریافت: {Format(peakRx)}/s\nبیشترین سرعت ارسال: {Format(peakTx)}/s\n\nاین آمار شامل ترافیک شبکهٔ محلی هم هست. ساعات فاقد نمونه در مجموع محاسبه نشده‌اند.";
+            report.Text = Ui.T($"تعداد نمونه‌ها: {rows.Count}\nدریافت: {Format(rx)}\nارسال: {Format(tx)}\nبیشترین سرعت دریافت: {Format(peakRx)}/s\nبیشترین سرعت ارسال: {Format(peakTx)}/s\n\nاین آمار شامل ترافیک شبکهٔ محلی هم هست. ساعات فاقد نمونه در مجموع محاسبه نشده‌اند.", $"Samples  {rows.Count}\nReceived  {Format(rx)}\nSent  {Format(tx)}\nPeak download  {Format(peakRx)}/s\nPeak upload  {Format(peakTx)}/s\n\nIncludes LAN traffic. Hours without samples are omitted.");
         }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "خطا در خواندن تاریخچه"); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, Ui.T("خطا در خواندن تاریخچه", "History error")); }
     }
     private async void ExportHistory()
     {
@@ -245,9 +245,9 @@ internal sealed partial class Dashboard : Form
             foreach (var row in rows)
                 sw.WriteLine($"{row.At:O},{row.RxBytesPerSec},{row.TxBytesPerSec},{row.TotalRxDelta},{row.TotalTxDelta},{row.ActiveAdapters}");
             });
-            MessageBox.Show(this, $"{rows.Count} ردیف صادر شد.", "خروجی CSV");
+            MessageBox.Show(this, Ui.T($"{rows.Count} ردیف صادر شد.", $"Exported {rows.Count} rows."), Ui.T("خروجی CSV", "Export CSV"));
         }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "خطا در صدور فایل"); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, Ui.T("خطا در صدور فایل", "Cannot export file")); }
     }
     private static Panel Card(string title, Control value)
     {

@@ -48,7 +48,7 @@ class Stats(private val context: Context) {
 
     fun today(): UsageReport = range(System.currentTimeMillis())
     fun range(at: Long, fullDay: Boolean = false): UsageReport {
-        if (!hasAccess()) throw SecurityException("دسترسی به آمار مصرف اینترنت فعال نشده است.")
+        if (!hasAccess()) throw SecurityException(tr("دسترسی به آمار مصرف اینترنت فعال نشده است.", "Usage access is disabled."))
         val start = Calendar.getInstance().apply {
             timeInMillis = at
             set(Calendar.HOUR_OF_DAY, 0)
@@ -57,7 +57,7 @@ class Stats(private val context: Context) {
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
         val end = if (fullDay) DailyReports.nextDay(start) else at
-        if (end <= start) throw IllegalStateException("ساعت دستگاه برای محاسبهٔ آمار معتبر نیست.")
+        if (end <= start) throw IllegalStateException(tr("ساعت دستگاه برای محاسبهٔ آمار معتبر نیست.", "Device time is invalid."))
 
         data class MutableUsage(var wifiRx: Long = 0, var wifiTx: Long = 0,
                                 var mobileRx: Long = 0, var mobileTx: Long = 0)
@@ -66,11 +66,11 @@ class Stats(private val context: Context) {
         var succeeded = 0
 
         for (type in listOf(ConnectivityManager.TYPE_WIFI, ConnectivityManager.TYPE_MOBILE)) {
-            val title = if (type == ConnectivityManager.TYPE_WIFI) "Wi-Fi" else "دادهٔ موبایل"
+            val title = if (type == ConnectivityManager.TYPE_WIFI) "Wi-Fi" else tr("دادهٔ موبایل", "Mobile data")
             try {
                 // querySummary may return null on some devices. Never treat null as empty traffic.
                 val result: NetworkStats = network.querySummary(type, null, start, end)
-                    ?: throw IllegalStateException("منبع آمار پاسخ معتبر برنگرداند")
+                    ?: throw IllegalStateException(tr("منبع آمار پاسخ معتبر برنگرداند", "Invalid source response"))
                 try {
                     val bucket = NetworkStats.Bucket()
                     while (result.hasNextBucket()) {
@@ -90,14 +90,14 @@ class Stats(private val context: Context) {
                     result.close()
                 }
             } catch (e: SecurityException) {
-                warnings += "$title: مجوز خواندن آمار کافی نیست."
+                warnings += tr("$title: مجوز خواندن آمار کافی نیست.", "$title • access denied")
             } catch (e: Exception) {
                 // Explicitly distinguish absent statistics from genuine zero traffic.
-                warnings += "$title: خطا در خواندن آمار (${e.javaClass.simpleName})."
+                warnings += tr("$title: خطا در خواندن آمار (${e.javaClass.simpleName}).", "$title • cannot read usage (${e.javaClass.simpleName})")
             }
         }
         if (succeeded == 0) throw IllegalStateException(
-            "هیچ‌یک از منابع آمار قابل خواندن نیست. " + warnings.joinToString(" ")
+            tr("هیچ‌یک از منابع آمار قابل خواندن نیست. ", "No network statistics available. ") + warnings.joinToString(" ")
         )
 
         val pm = context.packageManager
@@ -114,35 +114,35 @@ class Stats(private val context: Context) {
                 } catch (_: PackageManager.NameNotFoundException) { null }
             }.distinct()
             val systemUid = when (uid) {
-                -4 -> "ترافیک اشتراک اینترنت / Tethering (UID -4)"
-                -3 -> "برنامه‌های حذف‌شده (UID -3)"
-                0 -> "ریشهٔ سیستم / Root (UID 0)"
-                1000 -> "سیستم‌عامل اندروید (UID 1000)"
-                1001 -> "سرویس تلفن (UID 1001)"
-                1002 -> "سرویس بلوتوث (UID 1002)"
-                1010 -> "سرویس Wi-Fi (UID 1010)"
-                1013 -> "سرویس رسانهٔ اندروید (UID 1013)"
-                1016 -> "سرویس VPN سیستم (UID 1016)"
+                -4 -> tr("ترافیک اشتراک اینترنت / Tethering (UID -4)", "Tethering (UID -4)")
+                -3 -> tr("برنامه‌های حذف‌شده (UID -3)", "Removed apps (UID -3)")
+                0 -> tr("ریشهٔ سیستم / Root (UID 0)", "Root (UID 0)")
+                1000 -> tr("سیستم‌عامل اندروید (UID 1000)", "Android OS (UID 1000)")
+                1001 -> tr("سرویس تلفن (UID 1001)", "Telephony (UID 1001)")
+                1002 -> tr("سرویس بلوتوث (UID 1002)", "Bluetooth (UID 1002)")
+                1010 -> tr("سرویس Wi-Fi (UID 1010)", "Wi-Fi (UID 1010)")
+                1013 -> tr("سرویس رسانهٔ اندروید (UID 1013)", "Media (UID 1013)")
+                1016 -> tr("سرویس VPN سیستم (UID 1016)", "System VPN (UID 1016)")
                 else -> null
             }
             val identity = when {
                 packages.size > 1 -> names.joinToString(" / ").ifBlank { packages.joinToString(" / ") }
                 packages.size == 1 -> names.firstOrNull() ?: packages.first()
                 systemUid != null -> systemUid
-                uid < 0 -> "گروه حسابداری اندروید UID $uid"
-                uid < 10000 -> "سرویس سیستمی اندروید • UID $uid"
-                else -> "شناسهٔ برنامه یا سرویس • UID $uid"
+                uid < 0 -> tr("گروه حسابداری اندروید UID $uid", "Android accounting UID $uid")
+                uid < 10000 -> tr("سرویس سیستمی اندروید • UID $uid", "Android service • UID $uid")
+                else -> tr("شناسهٔ برنامه یا سرویس • UID $uid", "App or service • UID $uid")
             }
             val confidence = when {
-                packages.size > 1 -> "شناسهٔ مشترک چند بسته"
-                packages.size == 1 -> "بستهٔ شناسایی‌شده توسط اندروید"
-                systemUid != null -> "شناسهٔ استاندارد سرویس سیستمی"
-                else -> "فقط شناسهٔ ثبت‌شده توسط سیستم‌عامل"
+                packages.size > 1 -> tr("شناسهٔ مشترک چند بسته", "Multiple packages")
+                packages.size == 1 -> tr("بستهٔ شناسایی‌شده توسط اندروید", "Android package")
+                systemUid != null -> tr("شناسهٔ استاندارد سرویس سیستمی", "Known system service")
+                else -> tr("فقط شناسهٔ ثبت‌شده توسط سیستم‌عامل", "OS identifier only")
             }
             val detail = when {
-                packages.size > 1 -> "مصرف در سطح UID مشترک ثبت شده و قابل تقسیم قطعی بین این بسته‌ها نیست."
-                packages.size == 1 -> "بستهٔ ثبت‌شده: ${packages.first()}"
-                else -> "Android نام بسته را برای این UID ارائه نکرده است. انتساب به دامنه یا IP مقصد بدون جمع‌آوری جریان شبکه ممکن نیست."
+                packages.size > 1 -> tr("مصرف در سطح UID مشترک ثبت شده و قابل تقسیم قطعی بین این بسته‌ها نیست.", "Traffic belongs to a shared UID. Individual amounts cannot be determined.")
+                packages.size == 1 -> tr("بستهٔ ثبت‌شده: ${packages.first()}", "Package   ${packages.first()}")
+                else -> tr("Android نام بسته را برای این UID ارائه نکرده است. انتساب به دامنه یا IP مقصد بدون جمع‌آوری جریان شبکه ممکن نیست.", "Android did not provide a package. Destinations require separate network flow data.")
             }
             AppTraffic(uid, identity, m.wifiRx + m.mobileRx, m.wifiTx + m.mobileTx,
                 m.wifiRx, m.mobileRx, m.wifiTx, m.mobileTx,

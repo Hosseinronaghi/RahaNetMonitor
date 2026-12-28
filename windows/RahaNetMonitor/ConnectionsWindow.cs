@@ -55,8 +55,8 @@ internal static class TcpOwners
                 int pid = (int)r.Pid;
                 if (!processNames.TryGetValue(pid, out var process)) {
                     try { using var proc = Process.GetProcessById(pid); process = proc.ProcessName; }
-                    catch (System.ComponentModel.Win32Exception) { process = $"PID {pid} • دسترسی محدود"; }
-                    catch { process = $"PID {pid} • نام در دسترس نیست"; }
+                    catch (System.ComponentModel.Win32Exception) { process = Ui.T($"PID {pid} • دسترسی محدود", $"PID {pid} • Restricted"); }
+                    catch { process = Ui.T($"PID {pid} • نام در دسترس نیست", $"PID {pid} • Name unavailable"); }
                     processNames[pid] = process;
                 }
                 rows.Add(new Connection((int)r.Pid, process,
@@ -84,28 +84,28 @@ internal sealed class ConnectionsWindow : Form
         SelectionMode = DataGridViewSelectionMode.FullRowSelect
     };
     private readonly Label _status = new() { Dock = DockStyle.Bottom, Height = 40, TextAlign = ContentAlignment.MiddleRight };
-    private readonly TextBox _filter = new() { Dock = DockStyle.Top, PlaceholderText = "جستجوی نام برنامه، PID، آدرس یا وضعیت اتصال" };
+    private readonly TextBox _filter = new() { Dock = DockStyle.Top, PlaceholderText = Ui.T("جستجوی نام برنامه، PID، آدرس یا وضعیت اتصال", "Search by app, PID, address or state") };
     private List<TcpOwners.Connection> _rows = new();
     private readonly System.Windows.Forms.Timer _watchTimer = new() { Interval = 10000 };
-    private readonly CheckBox _watch = new() { Text = "ثبت خودکار هر ۱۰ ثانیه (فقط هنگام باز بودن این پنجره)", AutoSize = true };
+    private readonly CheckBox _watch = new() { Text = Ui.T("ثبت خودکار هر ۱۰ ثانیه (فقط هنگام باز بودن این پنجره)", "Record every 10 seconds while this window is open"), AutoSize = true };
     private readonly ConnectionHistory _connectionHistory = new();
     private HashSet<string> _lastConnectionKeys = new(StringComparer.Ordinal);
     public ConnectionsWindow()
     {
-        Text = "اتصال‌های TCP برنامه‌ها — IPv4";
+        Text = Ui.T("اتصال‌های TCP برنامه‌ها — IPv4", "TCP connections • IPv4");
         Size = new Size(950, 610); MinimumSize = new Size(700, 440);
         StartPosition = FormStartPosition.CenterParent;
         Font = Brand.Font(10);
-        RightToLeft = RightToLeft.Yes; RightToLeftLayout = true;
-        _grid.Columns.Add("process", "برنامه"); _grid.Columns.Add("pid", "PID");
-        _grid.Columns.Add("local", "مبدأ"); _grid.Columns.Add("remote", "مقصد");
-        _grid.Columns.Add("state", "وضعیت");
+        RightToLeft = Ui.English?RightToLeft.No:RightToLeft.Yes; RightToLeftLayout = !Ui.English;
+        _grid.Columns.Add("process", Ui.T("برنامه", "App")); _grid.Columns.Add("pid", "PID");
+        _grid.Columns.Add("local", Ui.T("مبدأ", "Local")); _grid.Columns.Add("remote", Ui.T("مقصد", "Remote"));
+        _grid.Columns.Add("state", Ui.T("وضعیت", "State"));
         var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, FlowDirection = FlowDirection.RightToLeft };
-        var refresh = new Button { Text = "به‌روزرسانی", AutoSize = true };
-        var export = new Button { Text = "خروجی CSV", AutoSize = true };
+        var refresh = new Button { Text = Ui.T("به‌روزرسانی", "Refresh"), AutoSize = true };
+        var export = new Button { Text = Ui.T("خروجی CSV", "Export CSV"), AutoSize = true };
         refresh.Click += (_, _) => RefreshConnections();
         export.Click += (_, _) => Export();
-        var historical = new Button { Text = "خروجی تاریخچهٔ اتصال‌ها", AutoSize = true };
+        var historical = new Button { Text = Ui.T("خروجی تاریخچهٔ اتصال‌ها", "Connection history CSV"), AutoSize = true };
         historical.Click += (_, _) => ExportConnectionHistory();
         _watch.CheckedChanged += (_, _) => {
             _watchTimer.Enabled = _watch.Checked;
@@ -130,7 +130,7 @@ internal sealed class ConnectionsWindow : Form
             }
             Render();
         }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "خطا در خواندن ارتباطات"); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, Ui.T("خطا در خواندن ارتباطات", "Unable to read connections")); }
     }
     private static string ConnectionKey(TcpOwners.Connection r) =>
         $"{r.Pid}|{r.Local}|{r.Remote}|{r.State}";
@@ -145,13 +145,13 @@ internal sealed class ConnectionsWindow : Form
             r.State.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
         _grid.Rows.Clear();
         foreach (var r in filtered) _grid.Rows.Add(r.Process, r.Pid, r.Local, r.Remote, r.State);
-        _status.Text = $"{filtered.Count} اتصال | فقط TCP/IPv4 | اطلاعات لحظه‌ای؛ حجم هر برنامه ثبت نمی‌شود";
+        _status.Text = Ui.T($"{filtered.Count} اتصال | فقط TCP/IPv4 | اطلاعات لحظه‌ای؛ حجم هر برنامه ثبت نمی‌شود", $"{filtered.Count} connections • TCP/IPv4 presence only");
     }
     private void ExportConnectionHistory() {
         using var dialog = new SaveFileDialog { Filter = "CSV|*.csv", FileName = "raha-connection-snapshots.csv" };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         try { _connectionHistory.Export(dialog.FileName); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "خطا در صدور تاریخچه"); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, Ui.T("خطا در صدور تاریخچه", "History export failed")); }
     }
     private void Export()
     {

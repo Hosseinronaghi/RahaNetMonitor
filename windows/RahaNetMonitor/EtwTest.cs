@@ -8,6 +8,9 @@ internal static class EtwTest {
         using var capture=new ProcessTraffic(root);
         var task=Task.Run(capture.Capture);
         try{
+            for(int i=0;i<100 && !capture.Ready && !task.IsCompleted;i++)Thread.Sleep(100);
+            if (!capture.Ready)throw new InvalidOperationException(capture.Status);
+            Thread.Sleep(500);
             using var listener=new TcpListener(IPAddress.Loopback,0);
             listener.Start();
             using var writer=new TcpClient();

@@ -51,7 +51,7 @@ object BackgroundMonitor {
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "هشدارهای مصرف اینترنت", NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("هشدارهای مصرف اینترنت", "Usage alerts"), NotificationManager.IMPORTANCE_DEFAULT))
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentTitle(title).setContentText(message)
@@ -78,7 +78,7 @@ class SampleWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
                 val budget = applicationContext.getSharedPreferences("raha_budget",Context.MODE_PRIVATE).getInt("daily",0)
                 if (budget>0 && report.apps.sumOf { it.rx+it.tx } >= budget*1024L*1024L &&
                     AlertThrottle.shouldNotify(applicationContext,Int.MAX_VALUE)) {
-                    BackgroundMonitor.alert(applicationContext,"سقف مصرف امروز","مصرف ثبت‌شده به $budget مبی‌بایت رسید.",Int.MAX_VALUE)
+                    BackgroundMonitor.alert(applicationContext,tr("سقف مصرف امروز", "Daily usage budget"),tr("مصرف ثبت‌شده به $budget مبی‌بایت رسید.", "You've used $budget MiB today."),Int.MAX_VALUE)
                 }
                 val changes = capture.changes.orEmpty()
                 val threshold = BackgroundMonitor.thresholdMiB(applicationContext).toLong() * 1024 * 1024
@@ -87,7 +87,7 @@ class SampleWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
                 for (highest in changes) if (canNotify && highest.value.rx + highest.value.tx >= threshold &&
                     AlertThrottle.shouldNotify(applicationContext, highest.key)) {
                     val name = report.apps.firstOrNull { it.uid == highest.key }?.name ?: "UID ${highest.key}"
-                    BackgroundMonitor.alert(applicationContext, "هشدار مصرف اینترنت", "$name از برداشت قبلی بیش از ${BackgroundMonitor.thresholdMiB(applicationContext)} مگابایت مصرف کرده است.", highest.key)
+                    BackgroundMonitor.alert(applicationContext, tr("هشدار مصرف اینترنت", "Network usage alert"), tr("$name از برداشت قبلی بیش از ${BackgroundMonitor.thresholdMiB(applicationContext)} مگابایت مصرف کرده است.", "$name used at least ${BackgroundMonitor.thresholdMiB(applicationContext)} MiB since the last reading."), highest.key)
                 }
             }
             Result.success()

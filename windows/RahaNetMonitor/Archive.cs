@@ -23,7 +23,7 @@ internal sealed partial class Dashboard {
     }
     int ImportArchive(string file){
         using var zip=ZipFile.OpenRead(file);
-        if(zip.Entries.Count>740 || zip.Entries.Sum(e=>e.Length)>256L*1024*1024)throw new InvalidDataException("حجم پشتیبان بیش از حد مجاز است");
+        if(zip.Entries.Count>740 || zip.Entries.Sum(e=>e.Length)>256L*1024*1024)throw new InvalidDataException(Ui.T("حجم پشتیبان بیش از حد مجاز است", "Backup exceeds the size limit"));
         var meta=zip.GetEntry("version.txt")??throw new InvalidDataException();
         if(meta.Length>60)throw new InvalidDataException();
         using(var tag=new StreamReader(meta.Open()))if(tag.ReadToEnd()!="RAHA-WIN-1")throw new InvalidDataException();
@@ -62,18 +62,18 @@ internal sealed partial class Dashboard {
         return count;
     }
     void AddArchive(FlowLayoutPanel settings) {
-        settings.Controls.Add(new Label{AutoSize=true,Text="پشتیبان محلی روزهای مصرف و پردازش‌ها • حاوی اطلاعات خصوصی"});
-        settings.Controls.Add(ActionButton("ذخیرهٔ پشتیبان",async(_,_)=>{
+        settings.Controls.Add(new Label{AutoSize=true,Text=Ui.T("پشتیبان محلی روزهای مصرف و پردازش‌ها • حاوی اطلاعات خصوصی", "Private archive of daily network and process totals")});
+        settings.Controls.Add(ActionButton(Ui.T("ذخیرهٔ پشتیبان", "Back up"),async(_,_)=>{
             using var dlg=new SaveFileDialog{Filter="Raha archive (*.zip)|*.zip",FileName="Raha-Usage.zip"};
             if(dlg.ShowDialog()!=DialogResult.OK)return;
-            try{FlushPendingHistory();var name=dlg.FileName;await Task.Run(()=>SaveArchive(name));MessageBox.Show("پشتیبان ذخیره شد.");}
+            try{FlushPendingHistory();var name=dlg.FileName;await Task.Run(()=>SaveArchive(name));MessageBox.Show(Ui.T("پشتیبان ذخیره شد.", "Backup saved."));}
             catch(Exception e){MessageBox.Show(e.Message);}
         }));
-        settings.Controls.Add(ActionButton("بازیابی روزهای فاقد فایل",async(_,_)=>{
+        settings.Controls.Add(ActionButton(Ui.T("بازیابی روزهای فاقد فایل", "Restore missing days"),async(_,_)=>{
             using var dlg=new OpenFileDialog{Filter="Raha archive (*.zip)|*.zip"};
             if(dlg.ShowDialog()!=DialogResult.OK)return;
-            if(MessageBox.Show("فقط پشتیبان شخصی خود را باز کنید. فایل‌های موجود جایگزین نمی‌شوند.","بازیابی",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
-            try{var name=dlg.FileName;int n=await Task.Run(()=>ImportArchive(name));MessageBox.Show($"{n} فایل بازیابی شد. برای بازخوانی خانه، برنامه را دوباره باز کنید.");}
+            if(MessageBox.Show(Ui.T("فقط پشتیبان شخصی خود را باز کنید. فایل‌های موجود جایگزین نمی‌شوند.", "Use only your own backup. Existing files will remain intact."),Ui.T("بازیابی", "Restore"),MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+            try{var name=dlg.FileName;int n=await Task.Run(()=>ImportArchive(name));MessageBox.Show(Ui.T($"{n} فایل بازیابی شد. برای بازخوانی خانه، برنامه را دوباره باز کنید.", $"Restored {n} files. Restart to refresh Home."));}
             catch(Exception e){MessageBox.Show(e.Message);}
         }));
     }

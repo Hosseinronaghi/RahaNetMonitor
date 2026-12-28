@@ -18,18 +18,18 @@ import java.util.Calendar
     var daily by remember {mutableIntStateOf(prefs.getInt("daily",0))}
     val usage=state.report?.apps?.sumOf { it.rx+it.tx }
     SurfacePanel {
-        Text("سقف مصرف روزانه",style=MaterialTheme.typography.titleMedium)
+        Text(tr("سقف مصرف روزانه", "Daily budget"),style=MaterialTheme.typography.titleMedium)
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             listOf(0,500,1024,2048,5120,10240).forEach { limit ->
                 FilterChip(selected=daily==limit,onClick={daily=limit;prefs.edit().putInt("daily",daily).apply()},
-                    label={Text(if(limit==0)"خاموش" else humanBytes(limit*1048576L))})
+                    label={Text(if(limit==0)tr("خاموش", "Off") else humanBytes(limit*1048576L))})
             }
         }
         if (daily>0 && usage!=null && state.report?.complete==true) {
             val remaining=daily*1048576L-usage
             LinearProgressIndicator(progress={ (usage.toFloat()/(daily*1048576L)).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth())
-            Text(if(remaining>0)"ماندهٔ امروز  "+humanBytes(remaining) else "سقف امروز تکمیل شد")
-            if(!state.backgroundEnabled)Text("برای اعلان، پایش پس‌زمینه را فعال کنید.")
+            Text(if(remaining>0)tr("ماندهٔ امروز  ", "Remaining today   ")+humanBytes(remaining) else tr("سقف امروز تکمیل شد", "Daily budget reached"))
+            if(!state.backgroundEnabled)Text(tr("برای اعلان، پایش پس‌زمینه را فعال کنید.", "Enable background monitoring to receive alerts."))
         }
     }
 }
@@ -42,12 +42,12 @@ import java.util.Calendar
         days.filter {it.start in first..end.start}
     }
     SurfacePanel {
-        Text("بازهٔ منتهی به روز انتخابی", style=MaterialTheme.typography.titleMedium)
+        Text(tr("بازهٔ منتهی به روز انتخابی", "Period ending on selected day"), style=MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            listOf(7,30).forEach{n->FilterChip(selected=n==length,onClick={length=n},label={Text(if(n==7)"۷ روز" else "۳۰ روز")})}
+            listOf(7,30).forEach{n->FilterChip(selected=n==length,onClick={length=n},label={Text(if(n==7)tr("۷ روز", "7 days") else tr("۳۰ روز", "30 days"))})}
         }
-        Text("دریافت "+humanBytes(reports.sumOf{it.rx})+"   •   ارسال "+humanBytes(reports.sumOf{it.tx}))
-        Text("روزهای دارای داده ${reports.size} از $length • روزهای کامل ${reports.count{it.latestCapture==it.end-1}}",
+        Text(tr("دریافت ", "Received ")+humanBytes(reports.sumOf{it.rx})+tr("   •   ارسال ", "   •   Sent ")+humanBytes(reports.sumOf{it.tx}))
+        Text(tr("روزهای دارای داده ${reports.size} از $length • روزهای کامل ${reports.count{it.latestCapture==it.end-1}}", "Coverage ${reports.size} of $length days • full ${reports.count{it.latestCapture==it.end-1}}"),
             style=MaterialTheme.typography.bodySmall)
         val top=remember(reports){ reports.flatMap{it.apps}.groupBy{it.uid to it.packageIds}.values
             .map{it.first().name to it.sumOf{a->a.total}}.sortedByDescending{it.second}.take(5) }

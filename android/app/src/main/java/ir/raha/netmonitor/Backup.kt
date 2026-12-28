@@ -24,14 +24,14 @@ object SnapshotBackup {
     }
     fun read(db:SQLiteDatabase,reader:Reader):Int {
         val input=reader.buffered()
-        require(input.readLine()==header){"فرمت پشتیبان معتبر نیست"}
+        require(input.readLine()==header){tr("فرمت پشتیبان معتبر نیست", "Invalid backup format")}
         var count=0
         var added=0
         val now=System.currentTimeMillis()
         db.beginTransaction()
         try{
             while(true) {
-                val raw=requireNotNull(input.readLine()){"پشتیبان ناقص است"}
+                val raw=requireNotNull(input.readLine()){tr("پشتیبان ناقص است", "Incomplete backup")}
                 if(raw=="END $count") {require(input.readLine()==null);break}
                 require(++count<=500000 && raw.length<=32768)
                 val a=JSONArray(raw)
