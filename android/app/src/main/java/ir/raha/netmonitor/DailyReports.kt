@@ -52,7 +52,7 @@ object DailyReports {
             while (c.moveToNext()) {
                 val uid = c.getInt(1)
                 if (!items.containsKey(uid)) items[uid] = DailyAppUsage(
-                    uid, c.getString(2), c.getLong(3), c.getLong(4),
+                    uid, sourceLabel(uid,c.getString(2)), c.getLong(3), c.getLong(4),
                     c.getLong(5), c.getLong(6), c.getLong(0), c.getString(7), c.getString(8),
                     if(c.isNull(9)) null else c.getLong(9), if(c.isNull(10)) null else c.getLong(10)
                 )
@@ -83,7 +83,7 @@ object DailyReports {
         for (a in today.apps) {
             val samples = historic.mapNotNull { day ->
                 day.apps.firstOrNull { it.uid == a.uid && it.capturedAt == day.end-1 &&
-                    a.packageIds.isNotBlank() && it.packageIds == a.packageIds }
+                    (a.uid == TETHER_UID || (a.packageIds.isNotBlank() && it.packageIds == a.packageIds)) }
             }
             if (samples.size < 3) continue
             fun detect(values:List<Long>,current:Long,upload:Boolean) {

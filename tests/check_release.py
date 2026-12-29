@@ -3,11 +3,11 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 read = lambda path: (root / path).read_text(encoding="utf-8")
 gradle = read("android/app/build.gradle.kts")
-assert 'versionName = "1.0.0"' in gradle
-assert 'versionCode = 20' in gradle
+assert 'versionName = "1.1.0"' in gradle
+assert 'versionCode = 21' in gradle
 main = read("android/app/src/main/java/ir/raha/netmonitor/MainActivity.kt")
 ui = read("android/app/src/main/java/ir/raha/netmonitor/NetUi.kt")
-assert "۱.۰.۰" in ui
+assert "۱.۱.۰" in ui
 assert 'applicationIdSuffix = ".stable"' in gradle
 assert 'signingConfigs.getByName("debug")' not in gradle
 assert "LazyColumn(" in ui

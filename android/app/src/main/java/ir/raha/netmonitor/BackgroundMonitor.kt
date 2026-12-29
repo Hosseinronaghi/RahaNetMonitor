@@ -74,6 +74,7 @@ class SampleWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
             History(applicationContext).use { history ->
                 history.reconcile(stats, report.capturedAt)
                 val capture = history.capture(report.apps, report.capturedAt)
+                SharingAlerts.check(applicationContext,report,capture.changes)
                 if (!capture.saved) return@use
                 val budget = applicationContext.getSharedPreferences("raha_budget",Context.MODE_PRIVATE).getInt("daily",0)
                 if (budget>0 && report.apps.sumOf { it.rx+it.tx } >= budget*1024L*1024L &&
@@ -85,6 +86,7 @@ class SampleWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
                 val canNotify = Build.VERSION.SDK_INT < 33 ||
                     applicationContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
                 if(canNotify) for(app in report.apps) {
+                    if(app.uid==TETHER_UID)continue
                     val delta=changes[app.uid]?:continue
                     val upload=Watch.highSend(delta.tx,delta.rx)
                     if(!upload && (delta.rx+delta.tx<threshold || Watch.trusted(applicationContext,app)))continue

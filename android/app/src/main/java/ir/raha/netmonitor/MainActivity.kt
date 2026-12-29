@@ -126,6 +126,7 @@ class MainActivity : ComponentActivity() {
                                 history.capture(report.apps, report.capturedAt)
                             } else CaptureResult(null, false)
                             history.reconcile(collector,report.capturedAt)
+                            SharingAlerts.check(applicationContext,report,saved.changes)
                             val days = history.reportDays().map { history.dailyReport(it) }
                             val anomalies = if(report.complete) days.firstOrNull { it.start == DailyReports.dayStart(report.capturedAt) }?.let { DailyReports.anomalies(it, days) }.orEmpty() else emptyList()
                             Triple(report, saved, Triple(history.snapshotCount(), history.recent(), days to anomalies))

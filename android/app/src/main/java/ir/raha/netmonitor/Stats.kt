@@ -104,7 +104,7 @@ class Stats(private val context: Context) {
         val pm = context.packageManager
         val apps = usage.map { (uid, m) ->
             // The UID is always the actual OS accounting identity, even if a name is hidden.
-            val packages = try { pm.getPackagesForUid(uid)?.toList().orEmpty().distinct().sorted() }
+            val packages = if (uid < 0) emptyList() else try { pm.getPackagesForUid(uid)?.toList().orEmpty().distinct().sorted() }
                 catch (_: Exception) { emptyList() }
             val names = packages.mapNotNull { pkg ->
                 try {
@@ -115,8 +115,7 @@ class Stats(private val context: Context) {
                 } catch (_: PackageManager.NameNotFoundException) { null }
             }.distinct()
             val systemUid = when (uid) {
-                -4 -> tr("ترافیک اشتراک اینترنت / Tethering (UID -4)", "Tethering (UID -4)")
-                -3 -> tr("برنامه‌های حذف‌شده (UID -3)", "Removed apps (UID -3)")
+                TETHER_UID, REMOVED_UID, -3 -> sourceLabel(uid, "UID $uid")
                 0 -> tr("ریشهٔ سیستم / Root (UID 0)", "Root (UID 0)")
                 1000 -> tr("سیستم‌عامل اندروید (UID 1000)", "Android OS (UID 1000)")
                 1001 -> tr("سرویس تلفن (UID 1001)", "Telephony (UID 1001)")
@@ -141,6 +140,8 @@ class Stats(private val context: Context) {
                 else -> tr("فقط شناسهٔ ثبت‌شده توسط سیستم‌عامل", "OS identifier only")
             }
             val detail = when {
+                uid == TETHER_UID -> tr("اشتراک اینترنت از طریق وای‌فای، USB یا بلوتوث. اندروید فقط مجموع را گزارش کرده است.", "Android reports tethered traffic across Wi-Fi, USB and Bluetooth together.")
+                uid == REMOVED_UID -> tr("مجموع مصرف برنامه‌هایی که حذف شده‌اند.", "Usage of uninstalled apps.")
                 packages.size > 1 -> tr("مصرف در سطح UID مشترک ثبت شده و قابل تقسیم قطعی بین این بسته‌ها نیست.", "Traffic belongs to a shared UID. Individual amounts cannot be determined.")
                 packages.size == 1 -> tr("بستهٔ ثبت‌شده: ${packages.first()}", "Package   ${packages.first()}")
                 else -> tr("Android نام بسته را برای این UID ارائه نکرده است. انتساب به دامنه یا IP مقصد بدون جمع‌آوری جریان شبکه ممکن نیست.", "Android did not provide a package. Destinations require separate network flow data.")
@@ -148,7 +149,7 @@ class Stats(private val context: Context) {
             AppTraffic(uid, identity, m.wifiRx + m.mobileRx, m.wifiTx + m.mobileTx,
                 m.wifiRx, m.mobileRx, m.wifiTx, m.mobileTx,
                 packages, if (packages.size > 1) "shared_uid" else if (packages.size == 1) "package" else "uid",
-                if (packages.size > 1) "SHARED_UID" else if (packages.size == 1) "PACKAGE_UID" else "UID_ONLY", detail)
+                if (systemUid != null) "ANDROID_PRINCIPAL" else if (packages.size > 1) "SHARED_UID" else if (packages.size == 1) "PACKAGE_UID" else "UID_ONLY", detail)
         }.filter { it.rx > 0 || it.tx > 0 }
          .sortedByDescending { it.rx + it.tx }
 

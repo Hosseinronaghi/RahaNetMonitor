@@ -14,7 +14,7 @@ test "$(sha256sum "$tmp/cert.der" | cut -d' ' -f1)" = "$expected"
 "$tools/aapt" dump badging "$input" > "$tmp/manifest"
 grep -q "^package: name='ir.raha.netmonitor.stable' " "$tmp/manifest"
 code=$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" "$tmp/manifest")
-test "$code" -gt "${RAHA_PREVIOUS_CODE:-19}"
+test "$code" -gt "${RAHA_PREVIOUS_CODE:-20}"
 "$tools/zipalign" -c 4 "$input"
 "$tools/apksigner" sign --ks "$RAHA_STORE" --ks-type PKCS12 --ks-key-alias raha-netmonitor --ks-pass "file:$RAHA_PASSWORD_FILE" --v4-signing-enabled false --out "$tmp/new.apk" "$input"
 "$tools/apksigner" verify --verbose --print-certs "$tmp/new.apk" > "$tmp/verified"

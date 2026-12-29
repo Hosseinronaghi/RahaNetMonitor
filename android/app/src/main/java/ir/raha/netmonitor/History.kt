@@ -158,7 +158,7 @@ class History(context: Context) : SQLiteOpenHelper(context, "raha-traffic.db", n
             day?.let { arrayOf(it.toString(), DailyReports.nextDay(it).toString()) }
         ).use { c ->
             while (c.moveToNext()) {
-                val raw = c.getString(2).replace("\r", " ").replace("\n", " ")
+                val raw = sourceLabel(c.getInt(1),c.getString(2)).replace("\r", " ").replace("\n", " ")
                 val first = raw.trimStart().firstOrNull()
                 val dangerous = first != null && first in charArrayOf('=', '+', '-', '@', '\t')
                 val safe = if (dangerous) "'" + raw else raw
