@@ -27,6 +27,18 @@ private fun launcher(c:Context)=PendingIntent.getActivity(c,21,
         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+// Android binds an active VPN. stopService alone leaves its descriptor open
+// while the system retains the binding. Send the same explicit stop action
+// from the tile, notification and UI, closing the TUN before stopSelf().
+private const val END_SESSION="ir.raha.netmonitor.END_SESSION"
+private fun stopAction(c:Context)=PendingIntent.getService(c,22,
+    Intent(c,ShieldService::class.java).setAction(END_SESSION),
+    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+internal fun endSession(c:Context) {
+    if(shield.value.running) stopAction(c).send()
+}
+
 class ShieldTile:TileService(){
     override fun onStartListening() {
         super.onStartListening()
@@ -34,7 +46,7 @@ class ShieldTile:TileService(){
     }
     override fun onClick(){
         super.onClick()
-        if(shield.value.running) stopService(Intent(this,ShieldService::class.java))
+        if(shield.value.running) endSession(this)
         else if(Build.VERSION.SDK_INT>=34) startActivityAndCollapse(launcher(this))
         else openLegacyTile()
     }
@@ -67,8 +79,7 @@ class ShieldService:VpnService() {
         val channel="raha_shield"
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(channel,tr("فایروال محلی","Local firewall"),NotificationManager.IMPORTANCE_LOW))
-        val stop=PendingIntent.getService(this,22,Intent(this,ShieldService::class.java).setAction("stop"),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val stop=stopAction(this)
         startForeground(1203,NotificationCompat.Builder(this,channel)
             .setSmallIcon(R.drawable.ic_shield).setOngoing(true).setContentIntent(launcher(this))
             .setContentTitle(tr("فایروال رها","Raha firewall"))
@@ -77,7 +88,8 @@ class ShieldService:VpnService() {
     }
 
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
-        if(intent?.action!="start") { finishSession(); return START_NOT_STICKY }
+        if(intent?.action==END_SESSION) { finishSession(); return START_NOT_STICKY }
+        if(intent?.action!="start") { if(tun==null)stopSelf(); return START_NOT_STICKY }
         if(tun!=null) return START_NOT_STICKY
         val managed=intent.getBooleanExtra("manage",false)
         try {

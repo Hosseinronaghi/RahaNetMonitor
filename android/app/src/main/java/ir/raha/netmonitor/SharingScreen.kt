@@ -263,7 +263,7 @@ private fun Rule.label()=when(this){
                         val seconds=((live.deadline-tick+999)/1000).coerceAtLeast(0L)
                         Text(tr("زمان مانده  ","Time left  ")+(seconds/60).toString().fa()+"∶"+(seconds%60).toString().padStart(2,'0').fa())
                     }
-                    Button(onClick={c.stopService(Intent(c,ShieldService::class.java))},modifier=Modifier.fillMaxWidth(),
+                    Button(onClick={endSession(c)},modifier=Modifier.fillMaxWidth(),
                         colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error)) { Text(tr("پایان جلسه","End session")) }
                 } else {
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
