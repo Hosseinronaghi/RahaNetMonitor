@@ -21,7 +21,7 @@ jobs:
       - name: Check release manifest
         run: python tests/check_release.py
   windows:
-    if: github.ref != 'refs/heads/qa/android-1.1.0'
+    if: github.ref != 'refs/heads/qa/hotspot-1.1.0'
     needs: source-checks
     runs-on: windows-latest
     steps:

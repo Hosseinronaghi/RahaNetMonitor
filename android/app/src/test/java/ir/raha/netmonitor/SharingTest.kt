@@ -11,6 +11,14 @@ class SharingTest {
         assertNull(splitTraffic(listOf(-4 to 52L)).shared)
         assertNull(UsageReport(emptyList(),emptyList(),100,1,1).split())
     }
+    @Test fun guestReadingsRejectOldOrMalformedData() {
+        val r=GuestReading(10000,25000,1200)
+        assertEquals(r,GuestReading.parse(r.encode(),30000))
+        assertNull(GuestReading.parse(r.encode(),90000000))
+        assertNull(GuestReading.parse("RN1-90-80-0",100))
+        assertNull(GuestReading.parse("RN1-80-90--1",100))
+        assertNull(GuestReading.parse("RN1-80-90-999999999999999999",100))
+    }
     @Test fun quotaEdges() {
         assertEquals(0,budgetLevel(null,5))
         assertEquals(0,budgetLevel(100*MIB,0))

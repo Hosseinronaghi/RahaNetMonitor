@@ -2,6 +2,7 @@ name: Android emulator UI smoke
 on:
   push:
     branches:
+      - qa/hotspot-1.1.0
       - feature/security-0.7.0
       - release/1.0.0-rc1
       - release/1.0.0-rc2
@@ -29,6 +30,7 @@ jobs:
           SDKMANAGER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -type f -name sdkmanager | head -n 1)
           test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          "$SDKMANAGER" "platforms;android-36"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
       - name: Enable KVM
         run: |
@@ -49,12 +51,16 @@ jobs:
             adb shell am start -n ir.raha.netmonitor.preview/ir.raha.netmonitor.MainActivity
             sleep 5
             adb exec-out screencap -p > raha-ui-overview.png
+            adb shell am start -W -a ir.raha.netmonitor.SHOW_SHIELD -f 0x20000000 -n ir.raha.netmonitor.preview/ir.raha.netmonitor.MainActivity
+            sleep 3
+            adb exec-out screencap -p > raha-ui-sharing.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: RahaNetMonitor-Preview-emulator-smoke-results
           path: |
             raha-ui-overview.png
+            raha-ui-sharing.png
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/
           if-no-files-found: warn

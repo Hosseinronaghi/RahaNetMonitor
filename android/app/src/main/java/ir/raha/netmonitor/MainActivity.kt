@@ -22,11 +22,17 @@ import kotlinx.coroutines.withContext
 
 /** Host lifecycle and operations; visual layout lives in NetUi.kt. */
 class MainActivity : ComponentActivity() {
+    private var openShield by mutableIntStateOf(0)
+    override fun onNewIntent(intent:Intent) {
+        super.onNewIntent(intent)
+        if(intent.action==OPEN_SHIELD) openShield++
+    }
     private val collector by lazy { Stats(applicationContext) }
     private val history by lazy { History(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if(savedInstanceState==null && intent.action==OPEN_SHIELD) openShield++
 
         var exportDay:Long? = null
         var exportLength=1
@@ -203,6 +209,7 @@ class MainActivity : ComponentActivity() {
                     dismissButton={androidx.compose.material3.TextButton(onClick={pendingRestore=null}){androidx.compose.material3.Text(tr("انصراف", "Cancel"))}})
             }
             RahaMonitorApp(
+                openShield=openShield,
                 onBackup={backup.launch("raha-history.rnh")},
                 onRestore={restore.launch(arrayOf("*/*"))},
                 state = MonitorUiState(
