@@ -1,6 +1,6 @@
 # Permanent Android channel
 
-The package is `ir.raha.netmonitor.stable`. Build 19 is an internal upgrade baseline. First public distribution uses versionCode 20. Increase this number on each subsequent release. Never change this application ID or generate a replacement key for an update.
+The package is `ir.raha.netmonitor.stable`. Build 19 is an internal upgrade baseline. The first public distribution used versionCode 20. Android 1.1.0 uses code 21. For the next release set RAHA_PREVIOUS_CODE=21. Increase this number on each subsequent release. Never change this application ID or generate a replacement key for an update.
 
 Pinned SHA-256 certificate fingerprint
 
