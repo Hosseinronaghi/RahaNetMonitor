@@ -32,12 +32,18 @@ class ShieldTile:TileService(){
         super.onStartListening()
         qsTile?.apply { state=if(shield.value.running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE; updateTile() }
     }
-    @Suppress("DEPRECATION")
     override fun onClick(){
         super.onClick()
         if(shield.value.running) stopService(Intent(this,ShieldService::class.java))
         else if(Build.VERSION.SDK_INT>=34) startActivityAndCollapse(launcher(this))
-        else startActivityAndCollapse(Intent(this,MainActivity::class.java).setAction(OPEN_SHIELD)
+        else openLegacyTile()
+    }
+    // The PendingIntent overload was added in 34. Earlier systems only accept Intent.
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
+    private fun openLegacyTile() {
+        if (Build.VERSION.SDK_INT>=34) return
+        startActivityAndCollapse(Intent(this,MainActivity::class.java).setAction(OPEN_SHIELD)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
     }
 }
@@ -134,16 +140,17 @@ class ShieldService:VpnService() {
                 }
             }
             scope.launch {
+                if(!managed && plan.budget==0) return@launch
                 val stats=Stats(applicationContext)
                 do {
-                    val reading=withContext(Dispatchers.IO) {
-                        runCatching { stats.today() }.getOrNull()
+                    val reading=if(plan.budget==0) null else withContext(Dispatchers.IO) {
+                        runCatching { stats.today(onlySharing=true) }.getOrNull()
                     }
                     if(id!=generation) return@launch
                     val total=reading.split()?.shared
                     if(reading?.complete==true) {
                         shield.value=shield.value.copy(shared=total,sampledAt=reading.capturedAt)
-                        SharingAlerts.check(applicationContext,reading,null)
+                        runCatching { SharingAlerts.check(applicationContext,reading,null) }
                     }
                     if(managed && plan.budget>0) {
                         if(reading?.complete!=true) {

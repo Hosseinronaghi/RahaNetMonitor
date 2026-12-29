@@ -46,8 +46,8 @@ class Stats(private val context: Context) {
         ) == AppOpsManager.MODE_ALLOWED
     } catch (_: RuntimeException) { false }
 
-    fun today(): UsageReport = range(System.currentTimeMillis())
-    fun range(at: Long, fullDay: Boolean = false, month:Boolean = false, from:Long? = null): UsageReport {
+    fun today(onlySharing:Boolean=false): UsageReport = range(System.currentTimeMillis(), onlySharing=onlySharing)
+    fun range(at: Long, fullDay: Boolean = false, month:Boolean = false, from:Long? = null, onlySharing:Boolean=false): UsageReport {
         if (!hasAccess()) throw SecurityException(tr("دسترسی به آمار مصرف اینترنت فعال نشده است.", "Usage access is disabled."))
         val start = from ?: Calendar.getInstance().apply {
             timeInMillis = at
@@ -76,7 +76,7 @@ class Stats(private val context: Context) {
                     val bucket = NetworkStats.Bucket()
                     while (result.hasNextBucket()) {
                         result.getNextBucket(bucket)
-                        if (bucket.uid == -1) continue // aggregate, not a separate consumer
+                        if (bucket.uid == -1 || (onlySharing && bucket.uid != TETHER_UID)) continue // aggregate, not a separate consumer
                         val record = usage.getOrPut(bucket.uid) { MutableUsage() }
                         if (type == ConnectivityManager.TYPE_WIFI) {
                             record.wifiRx += bucket.rxBytes.coerceAtLeast(0L)

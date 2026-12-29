@@ -62,7 +62,7 @@ private fun begin(c:Context,manage:Boolean) {
                         hotspot.value=value
                         if(rising && !shield.value.running) {
                             val plan=ShieldPlan.read(c)
-                            if(plan.autoStart && plan.valid && VpnService.prepare(c)==null) begin(c,false)
+                            if(plan.autoStart && plan.valid && runCatching { VpnService.prepare(c)==null }.getOrDefault(false)) begin(c,false)
                         }
                     }
                 }
@@ -187,7 +187,7 @@ private fun Rule.label()=when(this){
     var confirm by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var pending by rememberSaveable { mutableStateOf(false) }
     val consent=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if(result.resultCode==Activity.RESULT_OK && VpnService.prepare(c)==null) begin(c,pending)
+        if(result.resultCode==Activity.RESULT_OK && runCatching { VpnService.prepare(c)==null }.getOrDefault(false)) begin(c,pending)
         else shield.value=ShieldStatus(note=tr("مجوز تأیید نشد. فایروال خاموش است.","No consent. Firewall off."))
     }
     val notifications=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -204,8 +204,7 @@ private fun Rule.label()=when(this){
             }){Text(tr("شروع","Start"))}},
             dismissButton={TextButton(onClick={confirm=null}){Text(tr("انصراف","Cancel"))}})
     }
-    val now=SystemClock.elapsedRealtime()
-    var tick by remember { mutableLongStateOf(now) }
+    var tick by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(live.deadline) {
         while(live.deadline>0) { tick=SystemClock.elapsedRealtime();kotlinx.coroutines.delay(1000) }
     }
@@ -233,7 +232,7 @@ private fun Rule.label()=when(this){
         item {
             SurfacePanel {
                 SectionCaption(tr("مصرف امروز","Today's usage"),tr("مجموع اشتراک وای‌فای، USB و بلوتوث","Wi-Fi, USB and Bluetooth tethering combined"))
-                SplitNumbers(split)
+                SplitNumbers(split?.copy(shared=shared))
                 if(plan.budget>0) {
                     if(shared!=null) {
                         LinearProgressIndicator(progress={ (shared.toFloat()/(plan.budget*MIB)).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth())
@@ -279,7 +278,7 @@ private fun Rule.label()=when(this){
                         Rule.EXCEPT -> tr("فقط برنامه‌های انتخابی خارج از فایروال می‌مانند.","Only selected apps bypass the firewall.")
                     },style=MaterialTheme.typography.bodySmall)
                     if(plan.rule!=Rule.ALL) {
-                        OutlinedButton(onClick={picker=true},Modifier.fillMaxWidth()) {Text(tr("انتخاب برنامه‌ها","Select apps")+"  ·  "+plan.packages.size.toString().fa())}
+                        OutlinedButton(onClick={picker=true},modifier=Modifier.fillMaxWidth()) {Text(tr("انتخاب برنامه‌ها","Select apps")+"  ·  "+plan.packages.size.toString().fa())}
                         Text(tr("انتخاب‌ها در هر دو فهرست یکسان‌اند. برنامه‌های با UID مشترک با هم کنترل می‌شوند.","Both modes reuse the selection. Shared UID apps are filtered together."),style=MaterialTheme.typography.labelSmall)
                     }
                     Button(onClick={confirm=false},enabled=plan.valid,modifier=Modifier.fillMaxWidth().testTag("start_manual").heightIn(min=50.dp)) {
