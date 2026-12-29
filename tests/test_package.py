@@ -10,8 +10,8 @@ class SourceIntegrity(unittest.TestCase):
     def test_android_identity_and_upgrade(self):
         b = file("android/app/build.gradle.kts")
         self.assertIn('applicationId = "ir.raha.netmonitor"', b)
-        self.assertIn('versionCode = 20', b)
-        self.assertIn('versionName = "1.0.0"', b)
+        self.assertIn('versionCode = 21', b)
+        self.assertIn('versionName = "1.1.0"', b)
 
     def test_manifest_minimal_permissions(self):
         doc = ET.parse(ROOT / "android/app/src/main/AndroidManifest.xml")
@@ -22,7 +22,9 @@ class SourceIntegrity(unittest.TestCase):
         manifest = file("android/app/src/main/AndroidManifest.xml")
         self.assertIn("PACKAGE_USAGE_STATS", manifest)
         self.assertNotIn("QUERY_ALL_PACKAGES", manifest)
-        self.assertNotIn("BIND_VPN_SERVICE", manifest)
+        self.assertNotIn("android.permission.INTERNET", manifest)
+        service = next(s for s in app.findall("service") if s.get(ns+"name")==".ShieldService")
+        self.assertEqual(service.get(ns+"permission"),"android.permission.BIND_VPN_SERVICE")
 
     def test_history_schema_not_destructive(self):
         s = file("android/app/src/main/java/ir/raha/netmonitor/History.kt")
